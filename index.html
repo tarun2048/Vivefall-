@@ -4,13 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vivefall - A 3D Voxel Adventure</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="icon" type="image/png" href="images/vivefall_logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
   <!-- Zero-Cost PeerJS WebRTC Signaling -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- JSZip for Bulk Texture Pack Modding (.zip unpacking) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- Import map for Three.js -->
   <script type="importmap">
     {
@@ -351,30 +353,274 @@
           </button>
         </div>
 
-        <!-- View 4: Settings Menu -->
+        <!-- View 4: Settings Menu (Modes, Shaders, Shadows, Reflections, Performance) -->
         <div id="menu-view-settings" class="menu-view hidden">
           <div class="view-header-bar">
-            <h3>SETTINGS & CONTROLS</h3>
+            <h3>GRAPHICS & GAME SETTINGS</h3>
           </div>
 
-          <div class="custom-form-group">
-            <label for="setting-render-distance">Render Distance: <span id="val-render-distance">4 Chunks</span></label>
-            <input type="range" id="setting-render-distance" min="2" max="8" value="4">
+          <!-- Hero Section: Optimizer Mode (Low-End Hardware Boost) -->
+          <div id="optimizer-hero-card" class="optimizer-hero-card">
+            <div class="optimizer-icon">⚡</div>
+            <div class="optimizer-info">
+              <div class="optimizer-title-row">
+                <span class="optimizer-title">LOW-END OPTIMIZER MODE</span>
+                <span id="optimizer-status-badge" class="optimizer-status-badge status-pill normal-gray">INACTIVE • STANDARD MODE</span>
+              </div>
+              <div class="optimizer-desc">
+                Maximizes FPS and prevents overheating on low-spec laptops & devices. Disables dynamic shadow cascades, optimizes textures, lightens water rendering, and throttles heavy particle effects without altering world gameplay or functions.
+              </div>
+            </div>
+            <label class="modern-switch">
+              <input type="checkbox" id="toggle-optimizer-mode" class="toggle-optimizer-mode-input">
+              <span class="slider round"></span>
+            </label>
           </div>
 
-          <div class="custom-form-group">
-            <div class="controls-cheat-card">
-              <h4>GAME CONTROLS</h4>
-              <p><strong>WASD</strong>: Move | <strong>Mouse</strong>: Look Camera</p>
-              <p><strong>Left Click</strong>: Break Block / Attack</p>
-              <p><strong>Right Click</strong>: Place Block / Open Chest / Trade</p>
-              <p><strong>Space</strong>: Jump / Fly Up (Double tap in Creative)</p>
-              <p><strong>Shift</strong>: Sneak / Fly Down | <strong>E</strong>: Inventory</p>
-              <p><strong>1-9</strong>: Hotbar Slot | <strong>Esc</strong>: Pause Menu</p>
+          <!-- Section 2: Texture Packs -->
+          <div class="settings-section-divider">
+            <span class="section-badge">📦 TEXTURES</span>
+            <span class="section-title-text">TEXTURE PACKS & ART STYLE</span>
+          </div>
+
+          <div class="texture-cards-grid">
+            <div class="texture-card active" data-pack="default">
+              <div class="texture-card-icon">🌿</div>
+              <div class="texture-card-title">Faithful Classic</div>
+              <div class="texture-card-desc">Authentic clean 16x voxel textures with pixel perfection.</div>
+            </div>
+
+            <div class="texture-card" data-pack="realistic">
+              <div class="texture-card-icon">🏔️</div>
+              <div class="texture-card-title">Photorealistic HD</div>
+              <div class="texture-card-desc">Organic dirt pebbles, stratified rock fissures & deep wood bark.</div>
+            </div>
+
+            <div class="texture-card" data-pack="fantasy">
+              <div class="texture-card-icon">🏰</div>
+              <div class="texture-card-title">Enchanted RPG</div>
+              <div class="texture-card-desc">Ornate Gothic castle cobblestone, runic moss & mystical foliage.</div>
+            </div>
+
+            <div class="texture-card" data-pack="cyberpunk">
+              <div class="texture-card-icon">⚡</div>
+              <div class="texture-card-title">Neo-Cyber</div>
+              <div class="texture-card-desc">Carbon-fiber panels, neon cyan circuit channels & tech stone.</div>
+            </div>
+
+            <div class="texture-card" data-pack="smooth">
+              <div class="texture-card-icon">🎨</div>
+              <div class="texture-card-title">Bare Bones Smooth</div>
+              <div class="texture-card-desc">Minimalist vibrant flat cartoon shading & clean pastel colors.</div>
             </div>
           </div>
 
-          <button id="btn-settings-back" class="custom-card-btn back-btn">
+          <!-- Section 3: Shaders & Visual Themes -->
+          <div class="settings-section-divider">
+            <span class="section-badge">🎨 VISUAL PRESETS</span>
+            <span class="section-title-text">SHADER PACKS & ATMOSPHERE</span>
+          </div>
+
+          <div class="shader-cards-grid">
+            <div class="shader-card" data-shader="vanilla">
+              <div class="shader-header">
+                <span class="shader-icon">🌿</span>
+                <span class="shader-badge">CLASSIC</span>
+              </div>
+              <div class="shader-name">Vanilla Classic</div>
+              <div class="shader-desc">Clean, authentic voxel aesthetic with balanced daylight and standard shadows.</div>
+            </div>
+
+            <div class="shader-card active" data-shader="vibrant">
+              <div class="shader-header">
+                <span class="shader-icon">✨</span>
+                <span class="shader-badge popular">POPULAR</span>
+              </div>
+              <div class="shader-name">BSL Vibrant</div>
+              <div class="shader-desc">Golden-hour sunlight, lush saturated foliage, brilliant blue sky, and glowing water.</div>
+            </div>
+
+            <div class="shader-card" data-shader="realistic">
+              <div class="shader-header">
+                <span class="shader-icon">🌅</span>
+                <span class="shader-badge cinematic">CINEMATIC</span>
+              </div>
+              <div class="shader-name">SEUS Realistic</div>
+              <div class="shader-desc">ACESFilmic tone-mapping, Rayleigh atmospheric gradients, and deep contact shadows.</div>
+            </div>
+
+            <div class="shader-card" data-shader="cyberpunk">
+              <div class="shader-header">
+                <span class="shader-icon">🌆</span>
+                <span class="shader-badge neon">NEON</span>
+              </div>
+              <div class="shader-name">Cyberpunk Neon</div>
+              <div class="shader-desc">Moody electric atmosphere, neon cyan/magenta ambient tints, and glowing water luminescence.</div>
+            </div>
+
+            <div class="shader-card" data-shader="cozy">
+              <div class="shader-header">
+                <span class="shader-icon">🌸</span>
+                <span class="shader-badge cozy">DREAMY</span>
+              </div>
+              <div class="shader-name">Cozy Fantasy</div>
+              <div class="shader-desc">Whimsical pastel palette, warm peach/lavender sky, and soft tranquil waters.</div>
+            </div>
+
+            <div class="shader-card" data-shader="retro">
+              <div class="shader-header">
+                <span class="shader-icon">🕹️</span>
+                <span class="shader-badge retro">90s ARCADE</span>
+              </div>
+              <div class="shader-name">Retro 90s Voxel</div>
+              <div class="shader-desc">Sharp pixelated color balance, punchy contrast, and nostalgic vintage gaming feel.</div>
+            </div>
+          </div>
+
+          <!-- Section 4: Granular Visual Fidelity Controls -->
+          <div id="granular-graphics-section" class="granular-graphics-section">
+            <div class="settings-section-divider">
+              <span class="section-badge">🎛️ CUSTOM TUNING</span>
+              <span class="section-title-text">SHADOWS, WATER & FIDELITY</span>
+            </div>
+
+            <!-- Dynamic Shadows Control -->
+            <div class="custom-form-group">
+              <span class="form-group-label">Dynamic Shadows</span>
+              <div class="segmented-control-row">
+                <button type="button" class="segmented-btn setting-shadows" data-val="off">Off (Fastest)</button>
+                <button type="button" class="segmented-btn setting-shadows" data-val="low">Low (512)</button>
+                <button type="button" class="segmented-btn setting-shadows active" data-val="medium">Medium (1024)</button>
+                <button type="button" class="segmented-btn setting-shadows" data-val="high">Ultra (2048)</button>
+              </div>
+            </div>
+
+            <!-- Water Reflections & Waves Control -->
+            <div class="custom-form-group">
+              <span class="form-group-label">Water Shading Quality</span>
+              <div class="segmented-control-row">
+                <button type="button" class="segmented-btn setting-water" data-val="off">Fast (Flat)</button>
+                <button type="button" class="segmented-btn setting-water" data-val="simple">Simple Specular</button>
+                <button type="button" class="segmented-btn setting-water active" data-val="high">Realistic Waves</button>
+              </div>
+            </div>
+
+            <!-- Water Waves Animation Toggle -->
+            <div class="custom-form-group switch-row">
+              <div class="switch-label-wrap">
+                <span class="switch-title">Water Waves Animation</span>
+                <span class="switch-sub">Real-time undulating physical 3D wave crests & ripples</span>
+              </div>
+              <label class="modern-switch">
+                <input type="checkbox" id="toggle-water-animation" class="toggle-water-animation-input" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <!-- Foliage Wind Sway Toggle -->
+            <div class="custom-form-group switch-row">
+              <div class="switch-label-wrap">
+                <span class="switch-title">Foliage Wind Sway (Wind Breeze)</span>
+                <span class="switch-sub">Leaves on trees, flowers & vines gently sway in the breeze</span>
+              </div>
+              <label class="modern-switch">
+                <input type="checkbox" id="toggle-foliage-sway" class="toggle-foliage-sway-input" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <!-- Volumetric Sun Rays (God Rays) -->
+            <div class="custom-form-group switch-row">
+              <div class="switch-label-wrap">
+                <span class="switch-title">Volumetric Sun Rays (God Rays)</span>
+                <span class="switch-sub">Atmospheric light shafts piercing the horizon & clouds</span>
+              </div>
+              <label class="modern-switch">
+                <input type="checkbox" id="toggle-god-rays" class="toggle-god-rays-input" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <!-- Volumetric Sun/Moon Halos -->
+            <div class="custom-form-group switch-row">
+              <div class="switch-label-wrap">
+                <span class="switch-title">Volumetric Halos & Celestial Glow</span>
+                <span class="switch-sub">Atmospheric radiant halos around Sun & Moon</span>
+              </div>
+              <label class="modern-switch">
+                <input type="checkbox" id="toggle-halos" class="toggle-halos-input" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <!-- Field of View (FOV) Slider -->
+            <div class="custom-form-group">
+              <div class="slider-header-row">
+                <label for="setting-fov">Field of View (FOV)</label>
+                <span id="val-fov" class="val-fov-label highlight-pill">75°</span>
+              </div>
+              <input type="range" id="setting-fov" class="setting-fov-input" min="60" max="100" value="75">
+            </div>
+
+            <!-- Camera View Bobbing -->
+            <div class="custom-form-group switch-row">
+              <div class="switch-label-wrap">
+                <span class="switch-title">Camera View Bobbing</span>
+                <span class="switch-sub">Natural head bobbing motion when walking & sprinting</span>
+              </div>
+              <label class="modern-switch">
+                <input type="checkbox" id="toggle-view-bobbing" class="toggle-view-bobbing-input" checked>
+                <span class="slider round"></span>
+              </label>
+            </div>
+
+            <!-- Resolution Scaling Control -->
+            <div class="custom-form-group">
+              <span class="form-group-label">Resolution Scaling</span>
+              <div class="segmented-control-row">
+                <button type="button" class="segmented-btn setting-resolution" data-val="0.75">75% (Performance)</button>
+                <button type="button" class="segmented-btn setting-resolution active" data-val="1">100% (Native)</button>
+                <button type="button" class="segmented-btn setting-resolution" data-val="1.5">150% (Crisp HD)</button>
+              </div>
+            </div>
+
+            <!-- Particle Effects Density -->
+            <div class="custom-form-group">
+              <span class="form-group-label">Particle Effects Density</span>
+              <div class="segmented-control-row">
+                <button type="button" class="segmented-btn setting-particles" data-val="off">Off</button>
+                <button type="button" class="segmented-btn setting-particles" data-val="low">Balanced</button>
+                <button type="button" class="segmented-btn setting-particles active" data-val="high">Full Particles</button>
+              </div>
+            </div>
+
+            <!-- Render Distance Slider -->
+            <div class="custom-form-group">
+              <div class="slider-header-row">
+                <label for="setting-render-distance">Render Distance</label>
+                <span id="val-render-distance" class="val-render-distance-label highlight-pill">4 Chunks</span>
+              </div>
+              <input type="range" id="setting-render-distance" class="setting-render-distance-input" min="2" max="8" value="4">
+            </div>
+          </div>
+
+          <!-- Section 5: Game Controls Cheat Sheet -->
+          <div class="custom-form-group">
+            <div class="controls-cheat-card">
+              <h4>🎮 GAME CONTROLS</h4>
+              <p><strong>WASD</strong>: Move | <strong>Mouse</strong>: Look Camera</p>
+              <p><strong>Left Click</strong>: Break Block / Attack | <strong>Right Click</strong>: Place Block / Interact</p>
+              <p><strong>Space</strong>: Jump / Fly Up (Double tap in Creative) | <strong>Shift</strong>: Sneak / Fly Down</p>
+              <p><strong>E</strong>: Inventory / Crafting | <strong>M</strong>: Zuzu SmartWatch OS & Messenger</p>
+              <p><strong>1-9</strong>: Hotbar Slot | <strong>Esc</strong>: Pause Menu & Graphics</p>
+            </div>
+          </div>
+
+          <div class="mp-notice-box" style="margin-top: 10px;">
+            <span>🌐 <strong>Multiplayer Safe:</strong> All texture packs and graphics settings are strictly local to your machine. Players on low-end and high-end devices can play together in the same realm seamlessly!</span>
+          </div>
+
+          <button id="btn-settings-back" class="custom-card-btn back-btn" style="margin-top: 16px;">
             <div class="btn-icon">↩️</div>
             <div class="btn-text">
               <span class="btn-title">BACK TO MAIN MENU</span>
@@ -397,12 +643,368 @@
     <div class="menu-box">
       <h2>Game Paused</h2>
       <button id="btn-resume" class="menu-btn primary-btn">Resume Game</button>
-      <button id="btn-save" class="menu-btn primary-btn">Save Game</button>
+      <button id="btn-pause-world-modding" class="menu-btn primary-btn" style="background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399;">🛠️ World Settings & Modding</button>
+      <button id="btn-pause-settings" class="menu-btn" style="background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #38bdf8;">⚙️ Graphics & Shaders</button>
+      <button id="btn-save" class="menu-btn">Save Game</button>
       <button id="btn-export-db-pause" class="menu-btn">Export World (.db)</button>
       <button id="btn-toggle-time" class="menu-btn">🌙 Toggle Day / Night</button>
       <button id="btn-toggle-fly" class="menu-btn hidden">Toggle Fly</button>
       <button id="btn-respawn" class="menu-btn">Respawn</button>
       <button id="btn-quit" class="menu-btn danger-btn">Quit to Title</button>
+    </div>
+  </div>
+
+  <!-- Dedicated World Settings & Modding Modal -->
+  <div id="world-modding-modal" class="overlay hidden" style="z-index: 10000; overflow-y: auto;">
+    <div class="main-menu-container in-game-modal-container" style="margin: 25px auto; max-width: 700px;">
+      <div class="main-menu-header">
+        <h2 style="color: #34d399; font-family: 'VT323', monospace; font-size: 34px; letter-spacing: 2px; margin: 0;">🛠️ WORLD SETTINGS & MODDING</h2>
+        <div class="menu-tagline" id="modding-modal-world-name">Custom Texture Packs, Block Overrides & Time-Specific Skyboxes</div>
+      </div>
+
+      <div class="menu-content-card" style="max-height: 75vh; overflow-y: auto; padding: 20px;">
+        
+        <!-- 1. Bulk Texture Pack Zip Upload -->
+        <div class="settings-section-divider">
+          <span class="section-badge">📦 TEXTURE PACK (.ZIP)</span>
+          <span class="section-title-text">BULK TEXTURE PACK IMPORT</span>
+        </div>
+        <div class="modding-section-card">
+          <div class="custom-form-group">
+            <span class="form-group-label">Upload Complete Texture Pack (.zip)</span>
+            <div class="mod-upload-row">
+              <input type="file" id="world-input-texture-zip" class="mod-file-input" accept=".zip">
+              <label for="world-input-texture-zip" class="small-action-btn file-upload-trigger">📁 Choose .zip Pack</label>
+              <button type="button" id="world-btn-reset-textures" class="small-action-btn danger-outline">Reset Textures</button>
+            </div>
+            <div id="world-zip-upload-status" class="upload-status-text">Matches texture filenames (e.g. grass_top.png, stone.png, wood.png, dirt.png)</div>
+          </div>
+        </div>
+
+        <!-- 2. Manual Per-Block Override -->
+        <div class="settings-section-divider">
+          <span class="section-badge">🖌️ BLOCK OVERRIDE</span>
+          <span class="section-title-text">CUSTOM PER-BLOCK TEXTURES</span>
+        </div>
+        <div class="modding-section-card">
+          <div class="custom-form-group">
+            <span class="form-group-label">Select Block to Override</span>
+            <div class="block-override-control-row">
+              <select id="world-select-override-block" class="mod-select">
+                <option value="0">Grass Top</option>
+                <option value="1">Grass Side</option>
+                <option value="2">Dirt</option>
+                <option value="3">Stone</option>
+                <option value="4">Cobblestone</option>
+                <option value="5">Wood Log Side</option>
+                <option value="6">Wood Log Top</option>
+                <option value="7">Leaves</option>
+                <option value="8">Sand</option>
+                <option value="9">Water</option>
+                <option value="10">Glass</option>
+                <option value="15">Planks</option>
+                <option value="16">Coal Ore</option>
+                <option value="17">Iron Ore</option>
+                <option value="18">Gold Ore</option>
+                <option value="21">Diamond Ore</option>
+                <option value="22">Redstone Ore</option>
+                <option value="23">Obsidian</option>
+                <option value="24">Bedrock</option>
+                <option value="34">Snow</option>
+                <option value="35">Ice</option>
+                <option value="42">Mossy Cobblestone</option>
+                <option value="44">Glowing Block</option>
+                <option value="45">Lantern</option>
+              </select>
+              <input type="file" id="world-input-block-texture" class="mod-file-input" accept="image/png,image/jpeg,image/webp">
+              <label for="world-input-block-texture" class="small-action-btn file-upload-trigger">🖼️ Upload PNG</label>
+            </div>
+            <div id="world-block-override-status" class="upload-status-text">Select block and upload image (applied live to world!)</div>
+          </div>
+        </div>
+
+        <!-- 3. Time-Specific Skybox Uploader -->
+        <div class="settings-section-divider">
+          <span class="section-badge">🌌 TIME-SPECIFIC SKYBOXES</span>
+          <span class="section-title-text">DAY, SUNSET & NIGHT SKIES</span>
+        </div>
+        <div class="modding-section-card">
+          <div class="skybox-time-grid">
+            <!-- Day Skybox -->
+            <div class="skybox-time-card">
+              <div class="skybox-time-header">
+                <span>☀️ Daytime Skybox (06:00 - 18:00)</span>
+                <span id="badge-sky-day" class="skybox-badge">Default</span>
+              </div>
+              <div class="mod-upload-row">
+                <input type="file" id="skybox-input-day" class="mod-file-input" accept="image/png,image/jpeg,image/webp">
+                <label for="skybox-input-day" class="small-action-btn file-upload-trigger">🌄 Upload Day Sky</label>
+                <button type="button" id="btn-clear-sky-day" class="small-action-btn danger-outline">Clear</button>
+              </div>
+            </div>
+
+            <!-- Sunset Skybox -->
+            <div class="skybox-time-card">
+              <div class="skybox-time-header">
+                <span>🌅 Sunset / Dusk Skybox (18:00 - 20:00)</span>
+                <span id="badge-sky-sunset" class="skybox-badge">Default</span>
+              </div>
+              <div class="mod-upload-row">
+                <input type="file" id="skybox-input-sunset" class="mod-file-input" accept="image/png,image/jpeg,image/webp">
+                <label for="skybox-input-sunset" class="small-action-btn file-upload-trigger">🌇 Upload Sunset Sky</label>
+                <button type="button" id="btn-clear-sky-sunset" class="small-action-btn danger-outline">Clear</button>
+              </div>
+            </div>
+
+            <!-- Night Skybox -->
+            <div class="skybox-time-card">
+              <div class="skybox-time-header">
+                <span>🌙 Nighttime Skybox (20:00 - 05:00)</span>
+                <span id="badge-sky-night" class="skybox-badge">Default</span>
+              </div>
+              <div class="mod-upload-row">
+                <input type="file" id="skybox-input-night" class="mod-file-input" accept="image/png,image/jpeg,image/webp">
+                <label for="skybox-input-night" class="small-action-btn file-upload-trigger">🌌 Upload Night Sky</label>
+                <button type="button" id="btn-clear-sky-night" class="small-action-btn danger-outline">Clear</button>
+              </div>
+            </div>
+          </div>
+          <div class="skybox-footer-row" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+            <div id="world-skybox-status" class="upload-status-text">Sun, moon and stars are seamlessly managed. Upload any panoramic sky!</div>
+            <button type="button" id="btn-clear-all-skies" class="small-action-btn danger-outline">Reset All Skies</button>
+          </div>
+        </div>
+
+        <!-- 4. Voxel Geometry & Mesh Shaping -->
+        <div class="settings-section-divider">
+          <span class="section-badge">🔷 VOXEL GEOMETRY</span>
+          <span class="section-title-text">CUSTOM VOXEL SHAPE & MESH STYLE</span>
+        </div>
+        <div class="modding-section-card">
+          <div class="custom-form-group">
+            <span class="form-group-label">Voxel Block Shape</span>
+            <div class="segmented-control-row">
+              <button type="button" class="segmented-btn setting-voxel-shape active" data-val="boxy">Classic Boxy</button>
+              <button type="button" class="segmented-btn setting-voxel-shape" data-val="beveled">Beveled 3D</button>
+              <button type="button" class="segmented-btn setting-voxel-shape" data-val="circular">Smooth Circular</button>
+              <button type="button" class="segmented-btn setting-voxel-shape" data-val="mesh">Low-Poly Mesh</button>
+            </div>
+          </div>
+
+          <div class="custom-form-group switch-row" style="margin-top: 10px;">
+            <div class="switch-label-wrap">
+              <span class="switch-title">Wireframe Polygon Mesh</span>
+              <span class="switch-sub">Display underlying 3D triangular wireframe mesh</span>
+            </div>
+            <label class="modern-switch">
+              <input type="checkbox" id="toggle-wireframe-mesh-input">
+              <span class="slider round"></span>
+            </label>
+          </div>
+
+          <div class="skybox-footer-row" style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div id="world-voxel-shape-status" class="upload-status-text">Shape: Classic Boxy (Solid Cubes). Safe & reversible without breaking gameplay.</div>
+            <button type="button" id="btn-reset-voxel-shape" class="small-action-btn danger-outline">Reset to Boxy</button>
+          </div>
+        </div>
+
+        <div class="mp-notice-box" style="margin-top: 15px;">
+          <span>💾 <strong>World-Saved:</strong> All textures, voxel shapes, and custom skyboxes are saved directly inside this world and export with your <strong>.db</strong> file!</span>
+        </div>
+
+        <button id="btn-close-world-modding" class="custom-card-btn primary-glow" style="margin-top: 16px;">
+          <div class="btn-icon">✓</div>
+          <div class="btn-text">
+            <span class="btn-title">APPLY & RETURN TO GAME</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game Settings Modal (Accessible anytime via Pause Menu) -->
+  <div id="in-game-settings-modal" class="overlay hidden" style="z-index: 10000; overflow-y: auto;">
+    <div class="main-menu-container in-game-modal-container" style="margin: 30px auto; max-width: 680px;">
+      <div class="main-menu-header">
+        <h2 style="color: #38bdf8; font-family: 'VT323', monospace; font-size: 32px; letter-spacing: 2px; margin: 0;">⚙️ LIVE GRAPHICS & TEXTURES</h2>
+        <div class="menu-tagline">Adjust visual settings on the fly without interrupting your adventure</div>
+      </div>
+
+      <div class="menu-content-card" style="max-height: 72vh; overflow-y: auto; padding: 20px;">
+        <!-- Optimizer Mode -->
+        <div class="optimizer-hero-card">
+          <div class="optimizer-icon">⚡</div>
+          <div class="optimizer-info">
+            <div class="optimizer-title-row">
+              <span class="optimizer-title">LOW-END OPTIMIZER MODE</span>
+              <span class="optimizer-status-badge status-pill normal-gray">INACTIVE • STANDARD MODE</span>
+            </div>
+            <div class="optimizer-desc">Toggles maximum performance mode for low-spec systems.</div>
+          </div>
+          <label class="modern-switch">
+            <input type="checkbox" class="toggle-optimizer-mode-input">
+            <span class="slider round"></span>
+          </label>
+        </div>
+
+        <!-- In-Game Texture Packs Selection -->
+        <div class="settings-section-divider">
+          <span class="section-badge">📦 TEXTURES</span>
+          <span class="section-title-text">TEXTURE PACK</span>
+        </div>
+
+        <div class="texture-cards-grid">
+          <div class="texture-card active" data-pack="default">
+            <div class="texture-card-icon">🌿</div>
+            <div class="texture-card-title">Faithful</div>
+            <div class="texture-card-desc">Classic 16x pixel art.</div>
+          </div>
+          <div class="texture-card" data-pack="realistic">
+            <div class="texture-card-icon">🏔️</div>
+            <div class="texture-card-title">HD Real</div>
+            <div class="texture-card-desc">Detailed rock & bark.</div>
+          </div>
+          <div class="texture-card" data-pack="fantasy">
+            <div class="texture-card-icon">🏰</div>
+            <div class="texture-card-title">Fantasy</div>
+            <div class="texture-card-desc">Runic stone & moss.</div>
+          </div>
+          <div class="texture-card" data-pack="cyberpunk">
+            <div class="texture-card-icon">⚡</div>
+            <div class="texture-card-title">Cyber</div>
+            <div class="texture-card-desc">Neon circuits.</div>
+          </div>
+          <div class="texture-card" data-pack="smooth">
+            <div class="texture-card-icon">🎨</div>
+            <div class="texture-card-title">Smooth</div>
+            <div class="texture-card-desc">Minimalist clean.</div>
+          </div>
+        </div>
+
+        <div class="settings-section-divider">
+          <span class="section-badge">🎨 SHADERS</span>
+          <span class="section-title-text">CHOOSE VISUAL ATMOSPHERE</span>
+        </div>
+
+        <div class="shader-cards-grid">
+          <div class="shader-card" data-shader="vanilla">
+            <div class="shader-header"><span class="shader-icon">🌿</span><span class="shader-badge">CLASSIC</span></div>
+            <div class="shader-name">Vanilla Classic</div>
+            <div class="shader-desc">Clean authentic voxel aesthetic.</div>
+          </div>
+          <div class="shader-card active" data-shader="vibrant">
+            <div class="shader-header"><span class="shader-icon">✨</span><span class="shader-badge popular">POPULAR</span></div>
+            <div class="shader-name">BSL Vibrant</div>
+            <div class="shader-desc">Warm sunlight & lush foliage.</div>
+          </div>
+          <div class="shader-card" data-shader="realistic">
+            <div class="shader-header"><span class="shader-icon">🌅</span><span class="shader-badge cinematic">CINEMATIC</span></div>
+            <div class="shader-name">SEUS Realistic</div>
+            <div class="shader-desc">Atmospheric gradients & deep shadows.</div>
+          </div>
+          <div class="shader-card" data-shader="cyberpunk">
+            <div class="shader-header"><span class="shader-icon">🌆</span><span class="shader-badge neon">NEON</span></div>
+            <div class="shader-name">Cyberpunk Neon</div>
+            <div class="shader-desc">Electric ambiance & glowing water.</div>
+          </div>
+          <div class="shader-card" data-shader="cozy">
+            <div class="shader-header"><span class="shader-icon">🌸</span><span class="shader-badge cozy">DREAMY</span></div>
+            <div class="shader-name">Cozy Fantasy</div>
+            <div class="shader-desc">Whimsical pastel twilight.</div>
+          </div>
+          <div class="shader-card" data-shader="retro">
+            <div class="shader-header"><span class="shader-icon">🕹️</span><span class="shader-badge retro">ARCADE</span></div>
+            <div class="shader-name">Retro 90s Voxel</div>
+            <div class="shader-desc">Punchy vintage arcade contrast.</div>
+          </div>
+        </div>
+
+        <div class="granular-graphics-section">
+          <div class="settings-section-divider">
+            <span class="section-badge">🎛️ TUNING</span>
+            <span class="section-title-text">SHADOWS, WATER & MOTION</span>
+          </div>
+
+          <div class="custom-form-group">
+            <span class="form-group-label">Dynamic Shadows</span>
+            <div class="segmented-control-row">
+              <button type="button" class="segmented-btn setting-shadows" data-val="off">Off</button>
+              <button type="button" class="segmented-btn setting-shadows" data-val="low">Low</button>
+              <button type="button" class="segmented-btn setting-shadows active" data-val="medium">Med</button>
+              <button type="button" class="segmented-btn setting-shadows" data-val="high">Ultra</button>
+            </div>
+          </div>
+
+          <div class="custom-form-group">
+            <span class="form-group-label">Water Shading Quality</span>
+            <div class="segmented-control-row">
+              <button type="button" class="segmented-btn setting-water" data-val="off">Fast</button>
+              <button type="button" class="segmented-btn setting-water" data-val="simple">Simple</button>
+              <button type="button" class="segmented-btn setting-water active" data-val="high">3D Waves</button>
+            </div>
+          </div>
+
+          <!-- Water Waves Animation Toggle -->
+          <div class="custom-form-group switch-row">
+            <div class="switch-label-wrap">
+              <span class="switch-title">Water Waves Animation</span>
+              <span class="switch-sub">Real-time undulating physical 3D wave crests</span>
+            </div>
+            <label class="modern-switch">
+              <input type="checkbox" class="toggle-water-animation-input" checked>
+              <span class="slider round"></span>
+            </label>
+          </div>
+
+          <!-- Foliage Wind Sway Toggle -->
+          <div class="custom-form-group switch-row">
+            <div class="switch-label-wrap">
+              <span class="switch-title">Foliage Wind Sway</span>
+              <span class="switch-sub">Leaves and flowers sway in the wind</span>
+            </div>
+            <label class="modern-switch">
+              <input type="checkbox" class="toggle-foliage-sway-input" checked>
+              <span class="slider round"></span>
+            </label>
+          </div>
+
+          <!-- Volumetric Sun Rays (God Rays) -->
+          <div class="custom-form-group switch-row">
+            <div class="switch-label-wrap">
+              <span class="switch-title">Sun Rays (God Rays)</span>
+              <span class="switch-sub">Light shafts piercing the horizon</span>
+            </div>
+            <label class="modern-switch">
+              <input type="checkbox" class="toggle-god-rays-input" checked>
+              <span class="slider round"></span>
+            </label>
+          </div>
+
+          <!-- FOV Slider -->
+          <div class="custom-form-group">
+            <div class="slider-header-row">
+              <span class="form-group-label">Field of View (FOV)</span>
+              <span class="val-fov-label highlight-pill">75°</span>
+            </div>
+            <input type="range" class="setting-fov-input" min="60" max="100" value="75">
+          </div>
+
+          <div class="custom-form-group">
+            <div class="slider-header-row">
+              <span class="form-group-label">Render Distance</span>
+              <span class="val-render-distance-label highlight-pill">4 Chunks</span>
+            </div>
+            <input type="range" class="setting-render-distance-input" min="2" max="8" value="4">
+          </div>
+        </div>
+
+        <button id="btn-close-in-game-settings" class="custom-card-btn primary-glow" style="margin-top: 16px;">
+          <div class="btn-icon">✓</div>
+          <div class="btn-text">
+            <span class="btn-title">APPLY & RESUME GAME</span>
+          </div>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -419,9 +1021,13 @@
   <!-- Master UI Screen (Inventory, Crafting, Chest, Villager Trade) -->
   <div id="ui-screen" class="overlay hidden">
     <!-- Close Button -->
-    <div id="ui-close-indicator">Press [E] to return to game</div>
+    <div id="ui-close-indicator">
+      <span>Press [E] or [Esc] to return to game</span>
+      <button id="btn-close-ui-screen" class="ui-panel-close-btn" title="Close Window">✖</button>
+    </div>
     
     <div class="ui-container">
+      <button id="btn-close-ui-modal" class="ui-modal-close-x" title="Close Window">✖</button>
       
       <!-- Screen 1: Inventory (Survival/Creative Inventory + 2x2 Crafting) -->
       <div id="screen-inventory" class="ui-panel hidden">
@@ -544,30 +1150,78 @@
         </div>
       </div>
 
-      <!-- Screen 4: Workstation - Villager Trading -->
+      <!-- Screen 4: Workstation - Villager Trading & Lore Hub -->
       <div id="screen-trading" class="ui-panel hidden">
-        <h2>Villager Trading</h2>
-        <div class="trading-layout">
-          <div class="trading-workspace">
-            <!-- Left side: List of trades -->
-            <div id="trade-list" class="trade-list-container">
-              <!-- Dynamically populated trade offers -->
+        <!-- Villager Identity Header -->
+        <div class="villager-identity-header">
+          <div class="villager-avatar">🧙</div>
+          <div class="villager-info">
+            <div class="villager-name-row">
+              <h2 id="villager-name-label" class="villager-name">Eldrin the Wise</h2>
+              <span id="villager-trait-badge" class="villager-trait-badge">Vigilant</span>
+              <span id="villager-companion-badge" class="villager-companion-badge hidden">👑 Companion</span>
             </div>
-            
-            <!-- Right side: The active trade interaction -->
-            <div class="trade-slots-container">
-              <div class="slots-row">
-                <div class="slot trade-in" data-slot="trade-in-1"></div>
-                <div class="slot trade-in" data-slot="trade-in-2"></div>
-                <div class="trade-arrow">&rarr;</div>
-                <div class="slot trade-out" data-slot="trade-out"></div>
-              </div>
-              <button id="btn-trade-execute" class="menu-btn disabled">TRADE</button>
+            <div id="villager-title-label" class="villager-profession">Village Elder • Keeper of Vivefall Lore</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;">
+              <span id="villager-activity-pill" style="background:rgba(14,165,233,0.2);border:1px solid rgba(56,189,248,0.5);color:#7dd3fc;padding:2px 8px;border-radius:999px;">⚒️ Living Life</span>
+              <span id="villager-family-pill" style="background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);color:#fde68a;padding:2px 8px;border-radius:999px;">🏡 Town Citizen</span>
             </div>
           </div>
-          <hr class="pixel-hr">
+        </div>
+
+        <!-- Skyrim-Style Trust & Reputation Progress Bar -->
+        <div class="villager-trust-bar-container">
+          <div class="trust-bar-header">
+            <span class="trust-bar-title">🤝 TRUST & REPUTATION</span>
+            <span id="villager-trust-score-label" class="trust-bar-score">15 / 100 • Cautious Stranger</span>
+          </div>
+          <div class="trust-progress-track">
+            <div id="villager-trust-progress-fill" class="trust-progress-fill" style="width: 15%; background: #94a3b8;"></div>
+          </div>
+        </div>
+
+        <!-- Mode Navigation Tabs: Talk & Lore vs Trade Goods -->
+        <div class="villager-mode-tabs">
+          <button id="btn-villager-tab-talk" class="villager-tab-btn active" data-vtab="talk">💬 Dialogue & Orders</button>
+          <button id="btn-villager-tab-trade" class="villager-tab-btn" data-vtab="trade">⚖️ Trade Goods</button>
+        </div>
+
+        <!-- Tab 1: Villager Speech & Skyrim Dialogue Hub -->
+        <div id="panel-villager-lore" class="villager-tab-panel">
+          <div id="villager-speech-bubble" class="villager-speech-bubble">
+            "Greetings, traveler. Long ago, before the shadow fell, Vivefall was peaceful. But the Dark King seeks to conquer this realm! Each night he sends his army of the dead to scour the land... that is why we bar our doors and sleep early."
+          </div>
+          <div class="lore-prompts-header">Dialogue Topics:</div>
+          <div id="skyrim-dialogue-topics" class="skyrim-dialogue-container">
+            <!-- Dynamically populated Skyrim dialogue options -->
+          </div>
+        </div>
+
+        <!-- Tab 2: Villager Trading Layout -->
+        <div id="panel-villager-trade" class="villager-tab-panel hidden">
+          <div class="trading-layout">
+            <div class="trading-workspace">
+              <!-- Left side: List of trades -->
+              <div id="trade-list" class="trade-list-container">
+                <!-- Dynamically populated trade offers -->
+              </div>
+              
+              <!-- Right side: The active trade interaction -->
+              <div class="trade-slots-container">
+                <div class="slots-row">
+                  <div class="slot trade-in" data-slot="trade-in-1"></div>
+                  <div class="slot trade-in" data-slot="trade-in-2"></div>
+                  <div class="trade-arrow">&rarr;</div>
+                  <div class="slot trade-out" data-slot="trade-out"></div>
+                </div>
+                <button id="btn-trade-execute" class="menu-btn disabled">TRADE</button>
+              </div>
+            </div>
+          </div>
+
+          <hr class="pixel-hr" style="margin: 10px 0;">
           <div class="player-inventory-section">
-            <span class="panel-label">Inventory</span>
+            <span class="panel-label">Your Inventory</span>
             <div id="trade-player-inventory-grid" class="minecraft-grid storage-grid"></div>
             <span class="panel-label">Hotbar</span>
             <div id="trade-player-hotbar-grid" class="minecraft-grid hotbar-grid"></div>
@@ -579,7 +1233,7 @@
   </div>
 
   <!-- Background Music/Sound effect tags can go here (using audio synthesis or silence as fallback) -->
-  <script type="module" src="js/simplex-noise.js?v=4"></script>
-  <script type="module" src="js/engine.js?v=4"></script>
+  <script type="module" src="js/simplex-noise.js?v=8"></script>
+  <script type="module" src="js/engine.js?v=8"></script>
 </body>
 </html>
