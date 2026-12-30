@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BLOCK, BLOCK_DEFS } from './world.js?v=2';
-import { ZuzuCharacterModel } from './zuzu_model.js?v=2';
+import { BLOCK, BLOCK_DEFS } from './world.js?v=8';
+import { ZuzuCharacterModel } from './zuzu_model.js?v=8';
 
 // SVG Assets for authentic pixel HUD look
 // SVG Assets for authentic pixel HUD look
@@ -58,9 +58,17 @@ export class Player {
     this.hunger = 20;
     this.isFlying = false;
     this.isDead = false;
+    this.spawnPoint = null;
+    this.isSitting = false;
+    this.sittingChairPos = null;
+    this.isRidingBicycle = false;
+    this.ridingBicycle = null;
+    this.fallStartY = null;
+    this.justBouncedSlime = false;
+    this.inWater = false;
     
     // Inputs state
-    this.keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
+    this.keys = { w: false, a: false, s: false, d: false, shift: false, space: false, ctrl: false };
     this.isSprinting = false;
 
     // Creative double tap space variables
@@ -101,14 +109,22 @@ export class Player {
     if (this.boundKeyDown) window.removeEventListener('keydown', this.boundKeyDown);
     if (this.boundKeyUp) window.removeEventListener('keyup', this.boundKeyUp);
     if (this.boundDblClick) window.removeEventListener('dblclick', this.boundDblClick);
-    if (this.boundMouseDown) window.removeEventListener('mousedown', this.boundMouseDown);
-    if (this.boundMouseUp) window.removeEventListener('mouseup', this.boundMouseUp);
+    if (this.boundWheel) window.removeEventListener('wheel', this.boundWheel);
+    if (this.boundMouseDown) window.removeEventListener('mousedown', this.boundMouseDown, { capture: true });
+    if (this.boundMouseUp) window.removeEventListener('mouseup', this.boundMouseUp, { capture: true });
+    if (this.boundContextMenu) {
+      window.removeEventListener('contextmenu', this.boundContextMenu, { capture: true });
+      document.removeEventListener('contextmenu', this.boundContextMenu, { capture: true });
+      document.body.removeEventListener('contextmenu', this.boundContextMenu, { capture: true });
+    }
 
     this.boundKeyDown = null;
     this.boundKeyUp = null;
     this.boundDblClick = null;
+    this.boundWheel = null;
     this.boundMouseDown = null;
     this.boundMouseUp = null;
+    this.boundContextMenu = null;
   }
 
   initInputs() {
@@ -146,6 +162,37 @@ export class Player {
       if (key === 's') this.keys.s = true;
       if (key === 'd') this.keys.d = true;
       if (key === 'shift') this.keys.shift = true;
+      if (key === 'control') {
+        this.keys.ctrl = true;
+        this.isSprinting = true;
+      }
+
+      // F3 Debug HUD toggle
+      if (e.key === 'F3' || key === 'f3') {
+        e.preventDefault();
+        this.engine.toggleDebugHUD?.();
+        return;
+      }
+
+      // Q Quick-Drop held item into the 3D world (Shift+Q drops full stack)
+      if (key === 'q') {
+        e.preventDefault();
+        const slot = this.engine.inventory?.hotbar[this.selectedHotbarIndex];
+        if (slot) {
+          const dropCount = e.shiftKey ? slot.count : 1;
+          const lookDir = new THREE.Vector3();
+          this.engine.camera.getWorldDirection(lookDir);
+          const dx = this.position.x + lookDir.x * 1.1;
+          const dy = this.position.y + 1.25;
+          const dz = this.position.z + lookDir.z * 1.1;
+          for (let i = 0; i < dropCount; i++) {
+            this.engine.spawnItemDrop(dx, dy, dz, slot.id, 1.0, lookDir);
+          }
+          this.engine.inventory.removeHotbarItem(this.selectedHotbarIndex, dropCount);
+          this.engine.sounds?.playStep?.('grass');
+        }
+        return;
+      }
       
       if (key === ' ') {
         this.keys.space = true;
@@ -189,7 +236,19 @@ export class Player {
       if (key === 's') this.keys.s = false;
       if (key === 'd') this.keys.d = false;
       if (key === 'shift') this.keys.shift = false;
+      if (key === 'control') {
+        this.keys.ctrl = false;
+        this.isSprinting = false;
+      }
       if (key === ' ') this.keys.space = false;
+    };
+
+    this.boundWheel = (e) => {
+      if (this.engine.gameState !== 'playing') return;
+      if (Math.abs(e.deltaY) < 1) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const nextIdx = (this.selectedHotbarIndex + dir + 9) % 9;
+      this.selectHotbarSlot(nextIdx);
     };
 
     this.boundDblClick = (e) => {
@@ -199,11 +258,28 @@ export class Player {
     };
 
     this.boundMouseDown = (e) => {
+      // Only intercept mouse clicks during active 3D gameplay!
+      // Otherwise inventory right-click drop/split and UI menus get swallowed.
       if (this.engine.gameState !== 'playing') return;
 
+      if (e.button === 2) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
       if (e.button === 0) {
-        // Left Click: Attack mob first if looking at one, else start mining blocks
-        const hitMob = this.engine.mobs.checkMobHit(this.engine.camera, 4.0);
+        // Left Click: Check painting hit, bicycle hit, mob hit, then mine
+        const hitPainting = this.engine.paintings?.checkPaintingClick(this.engine.camera, 4.5);
+        if (hitPainting) {
+          this.engine.paintings.breakPainting(hitPainting.painting);
+          return;
+        }
+        const hitBicycle = this.engine.bicycles?.checkBicycleClick(this.engine.camera, 4.5);
+        if (hitBicycle) {
+          this.engine.bicycles.removeBicycle(hitBicycle);
+          return;
+        }
+        const hitMob = this.engine.mobs?.checkMobHit(this.engine.camera, 4.5);
         if (hitMob) {
           this.attackMob(hitMob);
         } else {
@@ -216,16 +292,30 @@ export class Player {
     };
 
     this.boundMouseUp = (e) => {
+      if (e.button === 2) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       if (e.button === 0) {
         this.stopMining();
       }
     };
 
+    this.boundContextMenu = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+
     window.addEventListener('keydown', this.boundKeyDown);
     window.addEventListener('keyup', this.boundKeyUp);
     window.addEventListener('dblclick', this.boundDblClick);
-    window.addEventListener('mousedown', this.boundMouseDown);
-    window.addEventListener('mouseup', this.boundMouseUp);
+    window.addEventListener('wheel', this.boundWheel, { passive: true });
+    window.addEventListener('mousedown', this.boundMouseDown, { capture: true });
+    window.addEventListener('mouseup', this.boundMouseUp, { capture: true });
+    window.addEventListener('contextmenu', this.boundContextMenu, { capture: true });
+    document.addEventListener('contextmenu', this.boundContextMenu, { capture: true });
+    document.body.addEventListener('contextmenu', this.boundContextMenu, { capture: true });
   }
 
   selectHotbarSlot(index) {
@@ -248,7 +338,7 @@ export class Player {
       else if (activeItem.id === 'iron_pickaxe') damage = 4;
     }
 
-    mob.takeDamage(damage);
+    mob.takeDamage(damage, this);
     this.animateWeaponSwing();
   }
 
@@ -280,33 +370,75 @@ export class Player {
     }
 
     // Determine block breaking durability (time in ms)
-    switch(bid) {
-      case BLOCK.LEAVES: this.mineDurability = 100; break;
+    switch (bid) {
+      case BLOCK.LEAVES:
+      case BLOCK.CHERRY_LEAVES:
+      case BLOCK.PINE_LEAVES:
+      case BLOCK.JUNGLE_LEAVES:
+      case BLOCK.FLOWER_RED:
+      case BLOCK.FLOWER_YELLOW:
+      case BLOCK.FLOWER_BLUE:
+      case BLOCK.FLOWER_PINK:
+      case BLOCK.TORCH:
+      case BLOCK.COPPER_WIRE:
+      case BLOCK.BUTTON:
+      case BLOCK.LEVER:
+        this.mineDurability = 120; break;
+      case BLOCK.SLIME_BLOCK:
+        this.mineDurability = 80; break;
       case BLOCK.GRASS:
+      case BLOCK.SNOW_GRASS:
       case BLOCK.DIRT:
       case BLOCK.SAND:
-        this.mineDurability = 300; break;
+      case BLOCK.SNOW:
+        this.mineDurability = 320; break;
+      case BLOCK.GLASS:
+      case BLOCK.ICE:
+        this.mineDurability = 280; break;
       case BLOCK.WOOD:
+      case BLOCK.CHERRY_WOOD:
+      case BLOCK.PINE_WOOD:
+      case BLOCK.JUNGLE_WOOD:
       case BLOCK.PLANKS:
-        this.mineDurability = 700; break;
-      case BLOCK.COBBLESTONE:
-      case BLOCK.STONE:
-      case BLOCK.CRAFTING_TABLE:
+      case BLOCK.CHAIR:
+      case BLOCK.TABLE:
+      case BLOCK.BENCH:
       case BLOCK.CHEST:
-        this.mineDurability = 1200; break;
+      case BLOCK.CRAFTING_TABLE:
+        this.mineDurability = 720; break;
+      case BLOCK.COBBLESTONE:
+      case BLOCK.MOSSY_COBBLE:
+      case BLOCK.STONE:
+      case BLOCK.GLOW_BLOCK:
+      case BLOCK.GLOW_BLOCK_ON:
+      case BLOCK.LANTERN:
+      case BLOCK.LANTERN_ON:
+        this.mineDurability = 1250; break;
       default:
         this.mineDurability = 500;
     }
 
+    // Apply tool speed bonuses!
+    const held = this.engine.inventory?.hotbar[this.selectedHotbarIndex]?.id;
+    const isStone = bid === BLOCK.STONE || bid === BLOCK.COBBLESTONE || bid === BLOCK.MOSSY_COBBLE || bid === BLOCK.GLOW_BLOCK || bid === BLOCK.GLOW_BLOCK_ON || bid === BLOCK.LANTERN || bid === BLOCK.LANTERN_ON;
+    const isWood = bid === BLOCK.WOOD || bid === BLOCK.CHERRY_WOOD || bid === BLOCK.PINE_WOOD || bid === BLOCK.JUNGLE_WOOD || bid === BLOCK.PLANKS || bid === BLOCK.CHAIR || bid === BLOCK.TABLE || bid === BLOCK.BENCH || bid === BLOCK.CHEST || bid === BLOCK.CRAFTING_TABLE;
+    const isSoft = bid === BLOCK.DIRT || bid === BLOCK.GRASS || bid === BLOCK.SNOW_GRASS || bid === BLOCK.SAND || bid === BLOCK.SNOW;
+    if (held === 'iron_pickaxe' && isStone) this.mineDurability *= 0.32;
+    else if (held === 'iron_axe' && isWood) this.mineDurability *= 0.35;
+    else if (held === 'iron_shovel' && isSoft) this.mineDurability *= 0.35;
+
     // Show block progress element
-    document.getElementById('break-progress-container').classList.remove('hidden');
-    document.getElementById('break-progress-bar').style.width = '0%';
+    const container = document.getElementById('break-progress-container');
+    const bar = document.getElementById('break-progress-bar');
+    if (container) container.classList.remove('hidden');
+    if (bar) bar.style.width = '0%';
   }
 
   stopMining() {
     this.isMining = false;
     this.mineTarget = null;
-    document.getElementById('break-progress-container').classList.add('hidden');
+    const container = document.getElementById('break-progress-container');
+    if (container) container.classList.add('hidden');
   }
 
   breakTargetBlock() {
@@ -322,6 +454,16 @@ export class Player {
     // Break the block
     world.setBlock(x, y, z, BLOCK.AIR, true);
     this.engine.sounds.playBreak();
+
+    // Remove any attached paintings hanging on this block
+    if (this.engine.paintings?.removePaintingsOnBlock) {
+      this.engine.paintings.removePaintingsOnBlock(x, y, z);
+    }
+
+    // Spawn satisfying voxel crumble particles!
+    if (this.engine.spawnBlockBreakParticles) {
+      this.engine.spawnBlockBreakParticles(x + 0.5, y + 0.5, z + 0.5, bid, 14);
+    }
 
     // If it's a bed block, also break the other half
     if (bid === BLOCK.BED_HEAD || bid === BLOCK.BED_FOOT) {
@@ -340,30 +482,49 @@ export class Player {
       }
     }
 
-    // Drop block as item in survival or story mode
+    // Drop block as item in survival or story mode (unified exact drop mapping!)
     if (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story') {
-      let droppedItemId = null;
-      // Map block ID to drops
-      if (bid === BLOCK.GRASS) droppedItemId = 'dirt';
-      else if (bid === BLOCK.SNOW_GRASS) droppedItemId = 'snow_grass';
-      else if (bid === BLOCK.STONE) droppedItemId = 'cobblestone';
-      else if (bid === BLOCK.BED_HEAD || bid === BLOCK.BED_FOOT) {
-        droppedItemId = 'bed';
-      } else {
-        // Drop matching def
-        const defName = BLOCK_DEFS[bid]?.name;
-        if (defName) {
-          droppedItemId = defName.toLowerCase().replace(/ /g, '_');
-        }
-      }
+      const droppedItemId = this.engine.getDropItemIdForBlock
+        ? this.engine.getDropItemIdForBlock(bid)
+        : null;
 
       if (droppedItemId) {
-        this.engine.spawnItemDrop(x + 0.5, y + 0.5, z + 0.5, droppedItemId);
+        this.engine.spawnItemDrop(x + 0.5, y + 0.5, z + 0.5, droppedItemId, 0.25);
       }
     }
   }
 
   handleRightClick() {
+    // 0. Check Painting interaction (cycle artwork)
+    const paintingHit = this.engine.paintings?.checkPaintingClick(this.engine.camera, 5.0);
+    if (paintingHit) {
+      this.engine.paintings.cycleArtwork(paintingHit.painting);
+      return;
+    }
+
+    // 0.1 Check Bicycle interaction (mount)
+    const bicycleHit = this.engine.bicycles?.checkBicycleClick(this.engine.camera, 4.5);
+    if (bicycleHit) {
+      bicycleHit.mount(this);
+      return;
+    }
+
+    // 1. FIRST PRIORITY: Check if interacting with a Villager (NPC Interaction)
+    const villagerHit = this.engine.mobs?.checkMobClick(this.engine.camera, 6.0);
+    if (villagerHit) {
+      // If villager is currently sleeping, wake them up to converse!
+      if (villagerHit.isSleeping) {
+        villagerHit.isSleeping = false;
+        villagerHit.mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
+        villagerHit.position.y += 0.35;
+        villagerHit.mesh.position.copy(villagerHit.position);
+      }
+      this.engine.inventory.activeVillager = villagerHit;
+      this.engine.openInventory('screen-trading', true);
+      this.engine.inventory.renderTrades();
+      return;
+    }
+
     const ray = this.engine.physics.getLookBlock(this.engine.camera, 5);
     if (!ray) return;
 
@@ -387,8 +548,70 @@ export class Player {
       return;
     }
 
+    if (bid === BLOCK.CHAIR) {
+      // Sit on chair / Stand up
+      if (this.isSitting) {
+        this.isSitting = false;
+        this.sittingChairPos = null;
+        this.position.y += 0.5;
+        this.engine.showToast('Stood up from chair.');
+      } else {
+        this.isSitting = true;
+        this.sittingChairPos = { x: x + 0.5, y: y + 0.55, z: z + 0.5 };
+        this.position.set(this.sittingChairPos.x, this.sittingChairPos.y, this.sittingChairPos.z);
+        this.velocity.set(0, 0, 0);
+        this.engine.showToast('🪑 Sitting on chair. Press Space or Shift to stand up!');
+      }
+      return;
+    }
+
+    if (bid === BLOCK.BENCH) {
+      // Sit on park bench / Stand up (Double seating!)
+      if (this.isSitting) {
+        this.isSitting = false;
+        this.sittingChairPos = null;
+        this.position.y += 0.5;
+        this.engine.showToast('Stood up from bench.');
+        const companion = this.engine.mobs?.activeCompanion;
+        if (companion?.isSittingOnBench) {
+          companion.standUpFromBench();
+        }
+      } else {
+        // Bench runs along X axis: Left seat (x + 0.28) and Right seat (x + 0.72)
+        const isLeftSeat = (ray.point ? ray.point.x - x : 0.4) < 0.5;
+        const seatX = isLeftSeat ? x + 0.28 : x + 0.72;
+        const otherSeatX = isLeftSeat ? x + 0.72 : x + 0.28;
+
+        this.isSitting = true;
+        this.sittingChairPos = { x: seatX, y: y + 0.55, z: z + 0.50, isBench: true };
+        this.position.set(this.sittingChairPos.x, this.sittingChairPos.y, this.sittingChairPos.z);
+        this.velocity.set(0, 0, 0);
+        this.engine.showToast('🪑 Seated on park bench. Two can sit together! Press Space or Shift to stand.');
+
+        // Invite active companion or nearest villager to sit in adjacent seat!
+        const companion = this.engine.mobs?.activeCompanion;
+        if (companion && !companion.isDead && companion.position.distanceTo(this.position) < 14) {
+          companion.sitOnBench(otherSeatX, y + 0.55, z + 0.50);
+          this.engine.showToast(`🪑 ${companion.name} sat down beside you on the bench!`, '#fbbf24');
+        } else {
+          const nearestVillager = this.engine.mobs?.findNearestVillager(this.position, 6.0);
+          if (nearestVillager) {
+            nearestVillager.sitOnBench(otherSeatX, y + 0.55, z + 0.50);
+            this.engine.showToast(`🪑 ${nearestVillager.name} joined you on the bench!`, '#a7f3d0');
+          }
+        }
+      }
+      return;
+    }
+
     if (bid === BLOCK.BED_HEAD || bid === BLOCK.BED_FOOT) {
-      // Sleep interaction (skips night)
+      // 1. Bed location becomes player's spawn point!
+      this.spawnPoint = { x: x + 0.5, y: y + 1.0, z: z + 0.5 };
+      if (this.engine.showToast) {
+        this.engine.showToast(`🛏️ Respawn point set to [${Math.floor(x)}, ${Math.floor(y)}, ${Math.floor(z)}]`, '#38bdf8');
+      }
+
+      // 2. Sleep interaction (skips night)
       const isNight = this.engine.timeOfDay > 18000 || this.engine.timeOfDay < 6000;
       if (isNight) {
         this.engine.timeOfDay = 6000; // Reset to 6:00 AM (Sunrise)
@@ -409,7 +632,7 @@ export class Player {
         textOverlay.style.fontFamily = "'VT323', monospace";
         textOverlay.style.fontSize = '32px';
         textOverlay.style.zIndex = '999';
-        textOverlay.textContent = 'Sleeping... Night Skipped!';
+        textOverlay.textContent = 'Sleeping... Respawn Point Set & Night Skipped!';
         document.body.appendChild(textOverlay);
 
         setTimeout(() => { textOverlay.remove(); }, 2500);
@@ -420,13 +643,13 @@ export class Player {
         textOverlay.style.left = '50%';
         textOverlay.style.transform = 'translate(-50%, -50%)';
         textOverlay.style.backgroundColor = 'rgba(0,0,0,0.85)';
-        textOverlay.style.border = '4px solid #fff';
-        textOverlay.style.color = '#ff5555';
+        textOverlay.style.border = '4px solid #38bdf8';
+        textOverlay.style.color = '#38bdf8';
         textOverlay.style.padding = '15px 30px';
         textOverlay.style.fontFamily = "'VT323', monospace";
-        textOverlay.style.fontSize = '32px';
+        textOverlay.style.fontSize = '30px';
         textOverlay.style.zIndex = '999';
-        textOverlay.textContent = 'You can only sleep at night!';
+        textOverlay.textContent = `Respawn Point Set! (${Math.floor(x)}, ${Math.floor(y)}, ${Math.floor(z)}) • You can only sleep at night`;
         document.body.appendChild(textOverlay);
 
         setTimeout(() => { textOverlay.remove(); }, 2000);
@@ -457,16 +680,7 @@ export class Player {
       return;
     }
 
-    // 2. Check if right clicking a Villager (Mob AI raycast check)
-    const villagerHit = this.engine.mobs.checkMobClick(this.engine.camera, 5);
-    if (villagerHit) {
-      this.engine.openInventory('screen-trading');
-      this.engine.inventory.activeVillager = villagerHit;
-      this.engine.inventory.renderTrades();
-      return;
-    }
-
-    // 3. Check if right clicking to eat food!
+    // 2. Check if right clicking to eat food!
     const activeItem = this.engine.inventory.hotbar[this.selectedHotbarIndex];
     if (activeItem) {
       const foodHeal = {
@@ -511,9 +725,32 @@ export class Player {
         else if (mobType === 'sheep') this.engine.mobs.spawnSheep(sx, sy, sz);
         else if (mobType === 'chicken') this.engine.mobs.spawnChicken(sx, sy, sz);
 
-        if (this.engine.gameMode === 'survival') {
+        if (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story') {
           this.engine.inventory.removeHotbarItem(this.selectedHotbarIndex, 1);
         }
+        return;
+      }
+
+      // Check placing Painting item on a wall
+      if (activeItem.id === 'painting' && ray.normal) {
+        const placed = this.engine.paintings?.placePainting(ray.target.x, ray.target.y, ray.target.z, ray.normal);
+        if (placed && (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story')) {
+          this.engine.inventory.removeHotbarItem(this.selectedHotbarIndex, 1);
+        }
+        return;
+      }
+
+      // Check placing Bicycle on the ground
+      if (activeItem.id === 'bicycle') {
+        const lookDir = new THREE.Vector3();
+        this.engine.camera.getWorldDirection(lookDir);
+        const yaw = Math.atan2(lookDir.x, lookDir.z);
+        this.engine.bicycles?.spawnBicycle(ray.place.x + 0.5, ray.place.y + 0.05, ray.place.z + 0.5, yaw);
+        if (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story') {
+          this.engine.inventory.removeHotbarItem(this.selectedHotbarIndex, 1);
+        }
+        if (this.engine.sounds?.playPlace) this.engine.sounds.playPlace();
+        if (this.engine.showToast) this.engine.showToast('🚲 Bicycle placed! Right-click to ride.', '#38bdf8');
         return;
       }
     }
@@ -539,8 +776,10 @@ export class Player {
       new THREE.Vector3(px + 1, py + 1, pz + 1)
     );
 
-    if (playerBox.intersectsBox(placeBox)) {
-      return; // Can't suffocate yourself!
+    const targetDef = BLOCK_DEFS[blockIdToPlace];
+    const isFullCube = targetDef && targetDef.solid && !targetDef.isCustomMesh && !targetDef.transparent;
+    if (isFullCube && playerBox.intersectsBox(placeBox)) {
+      return; // Can't suffocate yourself in full solid blocks!
     }
 
     // Place block
@@ -580,8 +819,8 @@ export class Player {
       this.engine.unlockAchievement('farm');
     }
 
-    // Consume item in survival
-    if (this.engine.gameMode === 'survival') {
+    // Consume item in survival / story
+    if (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story') {
       this.engine.inventory.removeHotbarItem(this.selectedHotbarIndex, 1);
     }
   }
@@ -621,6 +860,10 @@ export class Player {
     if (itemId === 'mossy_cobblestone') return BLOCK.MOSSY_COBBLE;
     if (itemId === 'lantern' || itemId === 'lantern_on') return BLOCK.LANTERN_ON;
     if (itemId === 'glow_block' || itemId === 'glow_block_on' || itemId === 'sea_lantern') return BLOCK.GLOW_BLOCK_ON;
+    if (itemId === 'slime_block' || itemId === 'slime') return BLOCK.SLIME_BLOCK;
+    if (itemId === 'chair' || itemId === 'wooden_chair') return BLOCK.CHAIR;
+    if (itemId === 'dining_table' || itemId === 'table') return BLOCK.TABLE;
+    if (itemId === 'bench' || itemId === 'park_bench') return BLOCK.BENCH;
     return BLOCK.AIR;
   }
 
@@ -629,6 +872,8 @@ export class Player {
     
     this.health = Math.max(0, this.health - amount);
     this.updateHUD();
+    this.engine.triggerDamageFlash?.();
+    this.engine.addCameraShake?.(Math.min(0.4, amount * 0.04));
 
     if (this.health <= 0) {
       this.isDead = true;
@@ -639,11 +884,61 @@ export class Player {
   update(delta) {
     if (this.isDead) return;
 
+    if (this.isRidingBicycle && this.ridingBicycle) {
+      return;
+    }
+
+    const cameraObj = this.engine.controls.getObject();
+
+    // Check Sitting State
+    if (this.isSitting && this.sittingChairPos) {
+      if (this.keys.space || this.keys.shift || this.keys.w || this.keys.s || this.keys.a || this.keys.d) {
+        const wasBench = this.sittingChairPos.isBench;
+        this.isSitting = false;
+        this.sittingChairPos = null;
+        this.position.y += 0.45;
+        if (this.zuzuWorldModel?.resetPose) this.zuzuWorldModel.resetPose();
+        this.engine.showToast(wasBench ? 'Stood up from bench.' : 'Stood up from chair.');
+        if (wasBench) {
+          const companion = this.engine.mobs?.activeCompanion;
+          if (companion?.isSittingOnBench) {
+            companion.standUpFromBench();
+          }
+        }
+      } else {
+        // Firmly seated on chair
+        this.position.set(this.sittingChairPos.x, this.sittingChairPos.y, this.sittingChairPos.z);
+        this.velocity.set(0, 0, 0);
+        cameraObj.position.copy(this.position);
+        cameraObj.position.y += 1.25;
+
+        if (this.zuzuWorldModel) {
+          this.zuzuWorldModel.mesh.position.set(this.sittingChairPos.x, this.sittingChairPos.y - 0.55, this.sittingChairPos.z);
+          const lookDir = new THREE.Vector3();
+          this.engine.camera.getWorldDirection(lookDir);
+          this.zuzuWorldModel.mesh.rotation.set(0, Math.atan2(lookDir.x, lookDir.z), 0);
+          if (this.zuzuWorldModel.setSittingPose) {
+            this.zuzuWorldModel.setSittingPose();
+          }
+          if (this.cameraMode === 1) {
+            this.zuzuWorldModel.mesh.visible = true;
+            cameraObj.position.sub(lookDir.clone().multiplyScalar(3.0));
+            cameraObj.position.y += 0.2;
+          } else if (this.cameraMode === 2) {
+            this.zuzuWorldModel.mesh.visible = true;
+            cameraObj.position.add(lookDir.clone().multiplyScalar(2.4));
+            cameraObj.position.y += 0.2;
+          } else {
+            this.zuzuWorldModel.mesh.visible = false;
+          }
+        }
+        return;
+      }
+    }
+
     // Apply movement controls
     const velocity = this.velocity;
     const speed = this.isSprinting ? this.sprintSpeed : this.speed;
-
-    const cameraObj = this.engine.controls.getObject();
     
     // Direction vectors matching looking angle
     const forwardVec = new THREE.Vector3(0, 0, -1).applyQuaternion(cameraObj.quaternion);
@@ -668,13 +963,78 @@ export class Player {
     } else {
       velocity.x = 0;
       velocity.z = 0;
+      if (!this.keys.ctrl) this.isSprinting = false;
     }
 
-    // Y flying controls vs gravity
+    // Detect swimming in water reliably across feet, waist, chest & eye level
+    const wasInWater = this.inWater;
+    const pxf = Math.floor(this.position.x);
+    const pzf = Math.floor(this.position.z);
+    const feetBid = this.engine.world.getBlock(pxf, Math.floor(this.position.y + 0.08), pzf);
+    const waistBid = this.engine.world.getBlock(pxf, Math.floor(this.position.y + 0.65), pzf);
+    const chestBid = this.engine.world.getBlock(pxf, Math.floor(this.position.y + 1.15), pzf);
+    const eyeBid = this.engine.world.getBlock(pxf, Math.floor(this.position.y + 1.55), pzf);
+    const waterAbove = this.engine.world.getBlock(pxf, Math.floor(this.position.y + 1.85), pzf) === BLOCK.WATER;
+    this.inWater = (feetBid === BLOCK.WATER || waistBid === BLOCK.WATER || chestBid === BLOCK.WATER || eyeBid === BLOCK.WATER);
+    const eyeInWater = (eyeBid === BLOCK.WATER);
+
+    // Update subtle underwater blue screen tint
+    if (this.engine.setUnderwaterTint) {
+      this.engine.setUnderwaterTint(eyeInWater);
+    }
+
+    // Y flying / swimming controls vs gravity
     if (this.isFlying) {
       velocity.y = 0;
       if (this.keys.space) velocity.y = speed;
       if (this.keys.shift) velocity.y = -speed;
+      this.fallStartY = null;
+    } else if (this.inWater) {
+      this.fallStartY = null;
+
+      // Soft splash brake when falling into water from air (prevents plunging straight down!)
+      if (!wasInWater && velocity.y < -4.0) {
+        velocity.y = -3.0;
+        this.engine.sounds?.playStep?.('grass');
+      }
+
+      // Slightly slower horizontal swim speed
+      if (inputMag > 0) {
+        velocity.x *= 0.82;
+        velocity.z *= 0.82;
+      }
+
+      if (this.keys.space) {
+        // Check if player is pushing against a solid shoreline block to auto-hop out onto land!
+        let pushingShore = false;
+        if (inputMag > 0 && !waterAbove) {
+          const ax = Math.floor(this.position.x + (moveX / inputMag) * 0.55);
+          const az = Math.floor(this.position.z + (moveZ / inputMag) * 0.55);
+          const bFeet = this.engine.world.getBlock(ax, Math.floor(this.position.y + 0.35), az);
+          const bWaist = this.engine.world.getBlock(ax, Math.floor(this.position.y + 1.0), az);
+          const bHead = this.engine.world.getBlock(ax, Math.floor(this.position.y + 2.0), az);
+          const isSolid = (id) => !!BLOCK_DEFS[id]?.solid;
+          if ((isSolid(bFeet) || isSolid(bWaist)) && !isSolid(bHead)) {
+            pushingShore = true;
+          }
+        }
+
+        if (pushingShore) {
+          // Effortless Minecraft shoreline hop boost onto land!
+          velocity.y = 8.8;
+        } else {
+          // Crisp, responsive upward swim velocity!
+          velocity.y = Math.max(velocity.y, 0) + (5.2 - Math.max(velocity.y, 0)) * Math.min(1, delta * 14);
+          if (velocity.y < 4.6) velocity.y = 4.6;
+        }
+      } else if (this.keys.shift) {
+        // Smooth dive downward
+        velocity.y = -4.6;
+      } else {
+        // Gentle neutral buoyancy bobbing (no sinking like a stone!)
+        const targetBuoy = -0.35;
+        velocity.y += (targetBuoy - velocity.y) * Math.min(1, delta * 6);
+      }
     } else {
       // Jump
       if (this.keys.space && this.onGround) {
@@ -682,15 +1042,23 @@ export class Player {
       }
     }
 
+    // Dynamic sprint FOV boost (smooth, subtle cinematic speed feel)
+    const baseFov = this.engine.graphics?.config?.fov || 75;
+    const targetFov = (this.isSprinting && inputMag > 0) ? baseFov + 8 : baseFov;
+    if (this.engine.camera && Math.abs(this.engine.camera.fov - targetFov) > 0.1) {
+      this.engine.camera.fov += (targetFov - this.engine.camera.fov) * Math.min(1, delta * 10);
+      this.engine.camera.updateProjectionMatrix();
+    }
+
     // Call physics module solver
-    const prevY = this.position.y;
+    const wasOnGround = this.onGround;
     this.onGround = this.engine.physics.applyMovement(
       this.position,
       velocity,
       this.width,
       this.height,
       delta,
-      this.isFlying
+      this.isFlying || this.inWater
     );
 
     // Apply camera position (offset camera eye level)
@@ -708,8 +1076,17 @@ export class Player {
       this.zuzuWorldModel.mesh.rotation.y = Math.atan2(lookDir.x, lookDir.z);
 
       const isMoving = velocityMag > 0.1;
-      const isJumping = !this.onGround && !this.isFlying;
-      this.zuzuWorldModel.update(delta, performance.now() / 1000, velocityMag, isMoving, isJumping, this.isMining);
+      const isJumping = !this.onGround && !this.isFlying && !this.inWater;
+      if (this.inWater && this.zuzuWorldModel.setSwimmingPose) {
+        this.zuzuWorldModel.setSwimmingPose(delta, isMoving || this.keys.space);
+      } else {
+        if (wasInWater && this.zuzuWorldModel.resetPose) {
+          this.zuzuWorldModel.resetPose();
+        }
+        this.zuzuWorldModel.mesh.rotation.x = 0;
+        this.zuzuWorldModel.mesh.rotation.z = 0;
+        this.zuzuWorldModel.update(delta, performance.now() / 1000, velocityMag, isMoving, isJumping, this.isMining);
+      }
 
       // Live sync held item & armor with in-game model
       const activeItem = this.engine.inventory?.hotbar[this.selectedHotbarIndex];
@@ -756,14 +1133,25 @@ export class Player {
       this.stepTimer = 0;
     }
 
-    // Fall damage calculation (Survival and Story mode)
-    if (!this.isFlying && (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story')) {
-      const dy = prevY - this.position.y;
-      // If we landed with high downward speed, take fall damage
-      if (this.onGround && velocity.y === 0 && dy > 4) {
-        const dmg = Math.floor((dy - 3.5) * 1.5);
-        if (dmg > 0) {
-          this.takeDamage(dmg, "Fell from a high place");
+    // Fall damage calculation (TRUE peak airborne fall tracking!)
+    if (!this.isFlying && !this.inWater && (this.engine.gameMode === 'survival' || this.engine.gameMode === 'story')) {
+      if (!this.onGround && !this.justBouncedSlime) {
+        if (this.fallStartY === null || this.position.y > this.fallStartY) {
+          this.fallStartY = this.position.y;
+        }
+      } else if (this.onGround) {
+        if (this.justBouncedSlime) {
+          this.justBouncedSlime = false;
+          this.fallStartY = null;
+        } else if (this.fallStartY !== null) {
+          const totalFall = this.fallStartY - this.position.y;
+          this.fallStartY = null;
+          if (totalFall > 4.0) {
+            const dmg = Math.floor((totalFall - 3.5) * 1.4);
+            if (dmg > 0) {
+              this.takeDamage(dmg, "Fell from a high place");
+            }
+          }
         }
       }
 
@@ -771,24 +1159,24 @@ export class Player {
       if (this.position.y < -30) {
         this.takeDamage(20, "Fell out of the world");
       }
+    } else {
+      this.fallStartY = null;
     }
 
     // Update block mining timers
     if (this.isMining && this.mineTarget) {
-      // Check if look target matches mining target
       const ray = this.engine.physics.getLookBlock(this.engine.camera, 5);
       if (ray && ray.target.equals(this.mineTarget)) {
         this.mineTimer += delta * 1000;
-        
         const pct = Math.min((this.mineTimer / this.mineDurability) * 100, 100);
-        document.getElementById('break-progress-bar').style.width = `${pct}%`;
+        const bar = document.getElementById('break-progress-bar');
+        if (bar) bar.style.width = `${pct}%`;
 
         if (this.mineTimer >= this.mineDurability) {
           this.breakTargetBlock();
           this.stopMining();
         }
       } else {
-        // Looked away, reset progress
         this.stopMining();
       }
     }
@@ -885,10 +1273,9 @@ export class Player {
   }
 
   getStepMaterial(bid) {
-    if (bid === BLOCK.GRASS || bid === BLOCK.LEAVES || bid === BLOCK.CHERRY_LEAVES) return 'grass';
+    if (bid === BLOCK.GRASS || bid === BLOCK.SNOW_GRASS || bid === BLOCK.SNOW || bid === BLOCK.LEAVES || bid === BLOCK.CHERRY_LEAVES || bid === BLOCK.PINE_LEAVES || bid === BLOCK.JUNGLE_LEAVES) return 'grass';
     if (bid === BLOCK.SAND) return 'sand';
-    if (bid === BLOCK.STONE || bid === BLOCK.COBBLESTONE) return 'stone';
-    if (bid === BLOCK.WOOD || bid === BLOCK.PLANKS || bid === BLOCK.CHERRY_WOOD) return 'wood';
+    if (bid === BLOCK.STONE || bid === BLOCK.COBBLESTONE || bid === BLOCK.MOSSY_COBBLE || bid === BLOCK.ICE || bid === BLOCK.GLASS) return 'stone';
     return 'wood';
   }
 }

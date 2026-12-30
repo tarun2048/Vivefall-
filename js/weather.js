@@ -240,7 +240,8 @@ export class WeatherManager {
 
       const halfBox = 24;
       const topSpawn = py + 18;
-      const bottomFloor = py - 2;
+      const bottomFloor = py - 4;
+      const world = this.engine.world;
 
       for (let i = 0; i < this.rainStreakCount; i++) {
         const sIdx = i * 4;
@@ -251,12 +252,22 @@ export class WeatherManager {
         seeds[sIdx + 0] += this.windX * delta;
         seeds[sIdx + 2] += this.windZ * delta;
 
-        // Wrap around player bounding cylinder
         let rx = seeds[sIdx + 0];
         let ry = seeds[sIdx + 1];
         let rz = seeds[sIdx + 2];
 
-        if (ry < bottomFloor || Math.abs(rx - px) > halfBox || Math.abs(rz - pz) > halfBox) {
+        // Physical roof/surface check: never penetrate solid roof or ceiling
+        const surfaceY = (world && world.getHighestBlockY) 
+          ? world.getHighestBlockY(rx, rz, topSpawn) 
+          : bottomFloor;
+
+        if (ry <= surfaceY || ry < bottomFloor || Math.abs(rx - px) > halfBox || Math.abs(rz - pz) > halfBox) {
+          // If hit roof or ground surface, spawn splash on that surface!
+          if (ry <= surfaceY && Math.random() < 0.12) {
+            this.spawnRainSplash(rx, surfaceY, rz);
+          }
+
+          // Reset droplet back into the sky
           rx = px + (Math.random() - 0.5) * (halfBox * 2);
           ry = topSpawn + Math.random() * 12;
           rz = pz + (Math.random() - 0.5) * (halfBox * 2);
@@ -264,21 +275,20 @@ export class WeatherManager {
           seeds[sIdx + 0] = rx;
           seeds[sIdx + 1] = ry;
           seeds[sIdx + 2] = rz;
-
-          // Ground splash chance
-          if (Math.random() < 0.09) {
-            this.spawnRainSplash(rx, py, rz);
-          }
         }
 
-        // Vertex 1: Top of streak (trailing into the sky)
+        // Clamp rendering so droplet tip never draws below roof surface
+        const tipY = Math.max(surfaceY, ry);
+        const tailY = Math.max(surfaceY, ry + streakVecY);
+
+        // Vertex 1: Top of streak (trailing into sky)
         pos[pIdx + 0] = rx + streakVecX;
-        pos[pIdx + 1] = ry + streakVecY;
+        pos[pIdx + 1] = tailY;
         pos[pIdx + 2] = rz + streakVecZ;
 
         // Vertex 2: Bottom of streak (leading droplet tip)
         pos[pIdx + 3] = rx;
-        pos[pIdx + 4] = ry;
+        pos[pIdx + 4] = tipY;
         pos[pIdx + 5] = rz;
       }
 
@@ -292,7 +302,7 @@ export class WeatherManager {
     }
 
     // =========================================================================
-    // 2. UPDATE SOFT SNOW PARTICLES
+    // 2. UPDATE SOFT SNOW PARTICLES (Roof Occluded)
     // =========================================================================
     if (effective === 'snow') {
       this.snowPoints.visible = true;
@@ -302,6 +312,7 @@ export class WeatherManager {
       const sPos = this.snowPositions;
       const sVel = this.snowVelocities;
       const sPhases = this.snowPhases;
+      const world = this.engine.world;
 
       for (let i = 0; i < this.snowCount; i++) {
         sPhases[i] += delta * 2.0;
@@ -309,7 +320,15 @@ export class WeatherManager {
         sPos[i * 3 + 0] += Math.sin(sPhases[i]) * 0.45 * delta;
         sPos[i * 3 + 2] += Math.cos(sPhases[i]) * 0.35 * delta;
 
-        if (sPos[i * 3 + 1] < py - 2 || Math.abs(sPos[i * 3 + 0] - px) > 24 || Math.abs(sPos[i * 3 + 2] - pz) > 24) {
+        const sx = sPos[i * 3 + 0];
+        const sy = sPos[i * 3 + 1];
+        const sz = sPos[i * 3 + 2];
+
+        const surfaceY = (world && world.getHighestBlockY)
+          ? world.getHighestBlockY(sx, sz, py + 16)
+          : py - 2;
+
+        if (sy <= surfaceY || sy < py - 2 || Math.abs(sx - px) > 24 || Math.abs(sz - pz) > 24) {
           sPos[i * 3 + 0] = px + (Math.random() - 0.5) * 44;
           sPos[i * 3 + 1] = py + 14 + Math.random() * 10;
           sPos[i * 3 + 2] = pz + (Math.random() - 0.5) * 44;

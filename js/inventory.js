@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BLOCK } from './world.js?v=2';
-import { ZuzuCharacterModel } from './zuzu_model.js?v=2';
+import { BLOCK } from './world.js?v=8';
+import { ZuzuCharacterModel } from './zuzu_model.js?v=8';
 
 // SVG icons for all items/blocks
 export const ITEM_SVGS = {
@@ -74,7 +74,16 @@ export const ITEM_SVGS = {
   pine_leaves: `<svg viewBox="0 0 16 16"><path fill="#1a402b" d="M0 0h16v16H0z"/><path fill="#2d6a48" d="M2 1h3v2H2zm8 8h3v3h-3z"/></svg>`,
   jungle_log: `<svg viewBox="0 0 16 16"><path fill="#594127" d="M0 0h16v16H0z"/><path fill="#b58d59" d="M4 4h8v8H4z"/></svg>`,
   jungle_leaves: `<svg viewBox="0 0 16 16"><path fill="#125916" d="M0 0h16v16H0z"/><path fill="#248a2b" d="M2 1h3v2H2zm8 8h3v3h-3z"/></svg>`,
-  mossy_cobblestone: `<svg viewBox="0 0 16 16"><path fill="#757575" d="M0 0h16v16H0z"/><path fill="#3a3a3a" d="M0 0h16v2H0zm0 6h16v2H0zm0 6h16v2H0z"/><path fill="#2d6a2e" d="M2 2h4v3H2zm7 7h5v3H9z"/></svg>`
+  mossy_cobblestone: `<svg viewBox="0 0 16 16"><path fill="#757575" d="M0 0h16v16H0z"/><path fill="#3a3a3a" d="M0 0h16v2H0zm0 6h16v2H0zm0 6h16v2H0z"/><path fill="#2d6a2e" d="M2 2h4v3H2zm7 7h5v3H9z"/></svg>`,
+
+  // Slime Block, Furnitures, Painting & Bicycle
+  slime_block: `<svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="2" fill="#69db3b" stroke="#3d9418" stroke-width="1.5"/><rect x="4" y="4" width="8" height="8" rx="1" fill="#3d9418"/><rect x="3" y="3" width="3" height="2" fill="#b2ff88"/></svg>`,
+  chair: `<svg viewBox="0 0 16 16"><rect x="2" y="1" width="2" height="14" rx="0.5" fill="#8c5835"/><rect x="2" y="2" width="8" height="5" rx="1" fill="#a26b42"/><rect x="2" y="7" width="11" height="2" rx="0.5" fill="#734526"/><rect x="11" y="8" width="2" height="7" rx="0.5" fill="#8c5835"/><rect x="2" y="9" width="2" height="6" rx="0.5" fill="#5d351b"/></svg>`,
+  dining_table: `<svg viewBox="0 0 16 16"><rect x="1" y="3" width="14" height="3" rx="1" fill="#6f3e1b" stroke="#42220d" stroke-width="0.8"/><rect x="2" y="6" width="2" height="9" fill="#8a4e23"/><rect x="12" y="6" width="2" height="9" fill="#8a4e23"/><line x1="3" y1="10" x2="13" y2="10" stroke="#542d13" stroke-width="1"/></svg>`,
+  table: `<svg viewBox="0 0 16 16"><rect x="1" y="3" width="14" height="3" rx="1" fill="#6f3e1b" stroke="#42220d" stroke-width="0.8"/><rect x="2" y="6" width="2" height="9" fill="#8a4e23"/><rect x="12" y="6" width="2" height="9" fill="#8a4e23"/><line x1="3" y1="10" x2="13" y2="10" stroke="#542d13" stroke-width="1"/></svg>`,
+  bench: `<svg viewBox="0 0 16 16"><rect x="1" y="7" width="14" height="2" rx="0.5" fill="#8c5835"/><rect x="1" y="3" width="14" height="3" rx="0.5" fill="#a26b42"/><rect x="2" y="9" width="2" height="6" rx="0.5" fill="#334155"/><rect x="12" y="9" width="2" height="6" rx="0.5" fill="#334155"/><rect x="1" y="5" width="2" height="5" fill="#475569"/><rect x="13" y="5" width="2" height="5" fill="#475569"/></svg>`,
+  painting: `<svg viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="1" fill="#582c12" stroke="#d4af37" stroke-width="1"/><rect x="3" y="4" width="10" height="8" fill="#1e293b"/><circle cx="5" cy="6" r="1.5" fill="#fde047"/><path d="M3 10l3-3 4 4 1-1 2 2H3z" fill="#10b981"/></svg>`,
+  bicycle: `<svg viewBox="0 0 16 16"><circle cx="4" cy="11" r="3" fill="none" stroke="#334155" stroke-width="1.5"/><circle cx="12" cy="11" r="3" fill="none" stroke="#334155" stroke-width="1.5"/><line x1="4" y1="11" x2="8" y2="11" stroke="#06b6d4" stroke-width="1.5"/><line x1="8" y1="11" x2="6.5" y2="7" stroke="#06b6d4" stroke-width="1.5"/><line x1="4" y1="11" x2="6.5" y2="7" stroke="#06b6d4" stroke-width="1.5"/><line x1="8" y1="11" x2="11" y2="7" stroke="#06b6d4" stroke-width="1.5"/><line x1="6.5" y1="7" x2="10" y2="7" stroke="#06b6d4" stroke-width="1.5"/><line x1="12" y1="11" x2="11" y2="7" stroke="#06b6d4" stroke-width="1.5"/><line x1="11" y1="7" x2="11.5" y2="5" stroke="#94a3b8" stroke-width="1.5"/><line x1="10" y1="5" x2="13" y2="5" stroke="#0284c7" stroke-width="1.5"/><line x1="5.5" y1="6" x2="7.5" y2="6" stroke="#451a03" stroke-width="2"/></svg>`
 };
 
 export const ITEM_DEFS = {
@@ -141,7 +150,13 @@ export const ITEM_DEFS = {
   pine_leaves: { name: 'Pine Leaves', maxStack: 64 },
   jungle_log: { name: 'Jungle Log', maxStack: 64 },
   jungle_leaves: { name: 'Jungle Leaves', maxStack: 64 },
-  mossy_cobblestone: { name: 'Mossy Cobblestone', maxStack: 64 }
+  mossy_cobblestone: { name: 'Mossy Cobblestone', maxStack: 64 },
+  slime_block: { name: 'Slime Block (Bouncy)', maxStack: 64 },
+  chair: { name: 'Wooden Chair', maxStack: 64 },
+  dining_table: { name: 'Dining Table', maxStack: 64 },
+  bench: { name: 'Park Bench', maxStack: 64 },
+  painting: { name: 'Painting', maxStack: 64 },
+  bicycle: { name: 'Bicycle (Rideable)', maxStack: 1 }
 };
 
 export class InventoryManager {
@@ -191,30 +206,48 @@ export class InventoryManager {
     }
   }
 
-  // Bind mouse clicks to UI grid slots
+  // Bind mouse clicks to UI grid slots (always routes to live engine.inventory instance!)
   initInventoryUIEvents() {
+    window._activeInventory = this;
     if (window._inventoryEventsInitialized) return;
     window._inventoryEventsInitialized = true;
 
-    // Single delegated click handler for UI grid interactions
-    document.getElementById('ui-screen').addEventListener('mousedown', (e) => {
-      const slotElement = e.target.closest('.slot');
-      if (!slotElement) return;
+    const getInv = () => window._activeInventory;
 
-      const slotType = slotElement.dataset.slot;
+    // Single delegated click handler for UI grid interactions
+    document.getElementById('ui-screen')?.addEventListener('mousedown', (e) => {
+      const inv = getInv();
+      if (!inv) return;
+      const slotElement = e.target.closest('.slot');
       const rightClick = e.button === 2;
 
-      this.handleSlotInteraction(slotType, slotElement, rightClick);
-      this.renderAll();
+      // If clicking outside slots (empty space/backdrop), throw/drop selected block into the world
+      if (!slotElement) {
+        if (inv.cursorItem && !e.target.closest('button, input, select, textarea, .lore-prompt-btn, .villager-tab-btn')) {
+          if (rightClick) {
+            inv.dropCursorItem(1);
+          } else if (e.button === 0) {
+            inv.dropCursorItem(inv.cursorItem.count);
+          }
+          inv.renderAll();
+        }
+        return;
+      }
+
+      const slotType = slotElement.dataset.slot;
+      inv.handleSlotInteraction(slotType, slotElement, rightClick);
+      inv.renderAll();
     });
 
     // Disable default browser context menus on right clicking slots
-    document.getElementById('ui-screen').addEventListener('contextmenu', (e) => e.preventDefault());
+    document.getElementById('ui-screen')?.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // Dragged cursor movement updates
     window.addEventListener('mousemove', (e) => {
+      const inv = getInv();
       const dragDiv = document.getElementById('dragged-item');
-      if (this.cursorItem) {
+      if (!dragDiv) return;
+      if (inv && inv.cursorItem && inv.engine?.gameState === 'inventory') {
         dragDiv.classList.remove('hidden');
         dragDiv.style.left = `${e.clientX}px`;
         dragDiv.style.top = `${e.clientY}px`;
@@ -224,32 +257,83 @@ export class InventoryManager {
     });
 
     // Hover tooltip handlers
-    document.getElementById('ui-screen').addEventListener('mouseover', (e) => {
+    document.getElementById('ui-screen')?.addEventListener('mouseover', (e) => {
+      const inv = getInv();
+      if (!inv) return;
       const slotElement = e.target.closest('.slot');
       if (slotElement) {
-        const item = this.getSlotItem(slotElement.dataset.slot);
+        const item = inv.getSlotItem(slotElement.dataset.slot);
         if (item) {
           const tooltip = document.getElementById('tooltip');
+          if (!tooltip) return;
           tooltip.textContent = ITEM_DEFS[item.id]?.name || item.id;
           tooltip.classList.remove('hidden');
-          
-          // Position tooltip above slot
           const rect = slotElement.getBoundingClientRect();
-          tooltip.style.left = `${rect.left + 10}px`;
-          tooltip.style.top = `${rect.top - 35}px`;
+          tooltip.style.left = `${Math.max(8, Math.min(window.innerWidth - 180, rect.left + 10))}px`;
+          tooltip.style.top = `${Math.max(8, rect.top - 35)}px`;
         }
       }
     });
 
-    document.getElementById('ui-screen').addEventListener('mouseout', (e) => {
+    document.getElementById('ui-screen')?.addEventListener('mouseout', (e) => {
       if (e.target.closest('.slot')) {
-        document.getElementById('tooltip').classList.add('hidden');
+        document.getElementById('tooltip')?.classList.add('hidden');
       }
     });
 
     // Bind trading execute button
-    document.getElementById('btn-trade-execute').addEventListener('click', () => {
-      this.executeActiveTrade();
+    const tradeExecBtn = document.getElementById('btn-trade-execute');
+    if (tradeExecBtn) {
+      tradeExecBtn.addEventListener('click', () => {
+        getInv()?.executeActiveTrade();
+      });
+    }
+
+    // Bind Villager Navigation Tabs (Talk vs Trade)
+    const btnTabTalk = document.getElementById('btn-villager-tab-talk');
+    const btnTabTrade = document.getElementById('btn-villager-tab-trade');
+    const panelLore = document.getElementById('panel-villager-lore');
+    const panelTrade = document.getElementById('panel-villager-trade');
+
+    if (btnTabTalk && btnTabTrade && panelLore && panelTrade) {
+      btnTabTalk.addEventListener('click', () => {
+        btnTabTalk.classList.add('active');
+        btnTabTrade.classList.remove('active');
+        panelLore.classList.remove('hidden');
+        panelTrade.classList.add('hidden');
+        getInv()?.renderSkyrimDialogue();
+      });
+
+      btnTabTrade.addEventListener('click', () => {
+        btnTabTrade.classList.add('active');
+        btnTabTalk.classList.remove('active');
+        panelTrade.classList.remove('hidden');
+        panelLore.classList.add('hidden');
+        getInv()?.renderTrades();
+      });
+    }
+
+    // Bind Lore Dialogue Prompt Buttons
+    const lorePrompts = document.querySelectorAll('.lore-prompt-btn');
+    lorePrompts.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inv = getInv();
+        if (!inv) return;
+        lorePrompts.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (inv.activeVillager && typeof inv.activeVillager.getLoreDialogue === 'function') {
+          const speechBubble = document.getElementById('villager-speech-bubble');
+          if (speechBubble) {
+            speechBubble.style.opacity = '0.4';
+            setTimeout(() => {
+              if (inv.activeVillager) {
+                speechBubble.textContent = inv.activeVillager.getLoreDialogue(btn.dataset.topic);
+              }
+              speechBubble.style.opacity = '1';
+            }, 100);
+          }
+        }
+      });
     });
   }
 
@@ -267,20 +351,25 @@ export class InventoryManager {
     this.previewCamera.position.set(0, 0.0, 3.4);
     this.previewCamera.lookAt(0, 0.0, 0);
 
-    // 2. High-performance WebGLRenderer with Film Tone Mapping
-    this.previewRenderer = new THREE.WebGLRenderer({
-      canvas: canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
-    this.previewRenderer.setSize(canvas.clientWidth || 220, canvas.clientHeight || 240, false);
-    this.previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.previewRenderer.shadowMap.enabled = true;
-    this.previewRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.previewRenderer.toneMappingExposure = 1.0;
-    this.previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    // 2. Reuse existing WebGLRenderer if present so loading worlds never leaks WebGL contexts!
+    if (window._sharedPreviewRenderer) {
+      this.previewRenderer = window._sharedPreviewRenderer;
+    } else {
+      this.previewRenderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      this.previewRenderer.setSize(canvas.clientWidth || 220, canvas.clientHeight || 240, false);
+      this.previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.previewRenderer.shadowMap.enabled = true;
+      this.previewRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.previewRenderer.toneMappingExposure = 1.0;
+      this.previewRenderer.outputEncoding = THREE.sRGBEncoding;
+      window._sharedPreviewRenderer = this.previewRenderer;
+    }
 
     // 3. Balanced Studio Lighting (prevents washed-out highlights, keeps rich colors)
     const ambLight = new THREE.AmbientLight(0xffffff, 0.55);
@@ -360,19 +449,22 @@ export class InventoryManager {
     this.startPreviewLoop();
   }
 
-  // Animation & Rendering loop for Zuzu Preview
+  // Animation & Rendering loop for Zuzu Preview (cleanly stops when replaced)
   startPreviewLoop() {
     if (this._previewLoopRunning) return;
     this._previewLoopRunning = true;
+    this._previewRafId = null;
 
     let lastTime = performance.now();
 
     const loop = (time) => {
-      requestAnimationFrame(loop);
+      if (!this._previewLoopRunning) return;
+      this._previewRafId = requestAnimationFrame(loop);
 
       // Only process when inventory panel is open
       const inventoryScreen = document.getElementById('screen-inventory');
       if (!inventoryScreen || inventoryScreen.classList.contains('hidden') || this.engine.gameState !== 'inventory') {
+        lastTime = time;
         return;
       }
 
@@ -405,7 +497,33 @@ export class InventoryManager {
       }
     };
 
-    requestAnimationFrame(loop);
+    this._previewRafId = requestAnimationFrame(loop);
+  }
+
+  returnCursorItem() {
+    if (!this.cursorItem) return;
+    const leftover = this.addItem(this.cursorItem.id, this.cursorItem.count);
+    if (leftover > 0) {
+      this.dropCursorItem(leftover);
+    } else {
+      this.cursorItem = null;
+    }
+    const dragDiv = document.getElementById('dragged-item');
+    if (dragDiv) dragDiv.classList.add('hidden');
+    const tooltip = document.getElementById('tooltip');
+    if (tooltip) tooltip.classList.add('hidden');
+  }
+
+  cleanup() {
+    this._previewLoopRunning = false;
+    if (this._previewRafId !== null) {
+      cancelAnimationFrame(this._previewRafId);
+      this._previewRafId = null;
+    }
+    const dragDiv = document.getElementById('dragged-item');
+    if (dragDiv) dragDiv.classList.add('hidden');
+    const tooltip = document.getElementById('tooltip');
+    if (tooltip) tooltip.classList.add('hidden');
   }
 
   // Add item to inventory (returns remaining count)
@@ -465,6 +583,31 @@ export class InventoryManager {
         this.hotbar[index] = null;
       }
       this.renderAll();
+    }
+  }
+
+  // Drops items from cursor into the 3D world (Minecraft-style outside-inventory throwing)
+  dropCursorItem(amount = 1) {
+    if (!this.cursorItem) return;
+    const toDrop = Math.min(amount, this.cursorItem.count);
+    if (toDrop <= 0) return;
+
+    if (this.engine.player) {
+      const lookDir = new THREE.Vector3();
+      this.engine.camera.getWorldDirection(lookDir);
+      const dropX = this.engine.player.position.x + lookDir.x * 1.3;
+      const dropY = this.engine.player.position.y + 1.2;
+      const dropZ = this.engine.player.position.z + lookDir.z * 1.3;
+
+      for (let i = 0; i < toDrop; i++) {
+        this.engine.spawnItemDrop(dropX, dropY, dropZ, this.cursorItem.id, 1.2, lookDir);
+      }
+      if (this.engine.sounds) this.engine.sounds.playStep?.('grass');
+    }
+
+    this.cursorItem.count -= toDrop;
+    if (this.cursorItem.count <= 0) {
+      this.cursorItem = null;
     }
   }
 
@@ -687,6 +830,40 @@ export class InventoryManager {
       }
     }
 
+    // 7. Slime Block 2x2: 4 leaves or 4 rotten_flesh
+    if (!result && nonNullCount === 4) {
+      if (items.every(i => i && (i.includes('leaves') || i === 'rotten_flesh'))) {
+        result = { id: 'slime_block', count: 1 };
+      }
+    }
+
+    // 8. Chair 2x2: 2 wooden_planks + 2 sticks
+    if (!result && nonNullCount === 4) {
+      const plankCount = items.filter(i => i === 'wooden_planks').length;
+      const stickCount = items.filter(i => i === 'stick').length;
+      if (plankCount === 2 && stickCount === 2) {
+        result = { id: 'chair', count: 2 };
+      }
+    }
+
+    // 9. Dining Table 2x2: 2 wooden_planks on top, 2 sticks on bottom
+    if (!result && nonNullCount === 4) {
+      if (items[0] === 'wooden_planks' && items[1] === 'wooden_planks' &&
+          (items[2] === 'stick' || items[2] === 'wooden_planks') &&
+          (items[3] === 'stick' || items[3] === 'wooden_planks')) {
+        result = { id: 'dining_table', count: 1 };
+      }
+    }
+
+    // 10. Painting 2x2: 3 sticks + 1 wool
+    if (!result && nonNullCount === 4) {
+      const stickCount = items.filter(i => i === 'stick').length;
+      const woolCount = items.filter(i => i === 'wool').length;
+      if (stickCount === 3 && woolCount === 1) {
+        result = { id: 'painting', count: 1 };
+      }
+    }
+
     this.craft2Out = result;
   }
 
@@ -796,6 +973,65 @@ export class InventoryManager {
       }
     }
 
+    // 11. Slime Block 3x3: 4 or 9 leaves or rotten flesh
+    if (!result) {
+      const slimeMatCount = items.filter(i => i && (i.includes('leaves') || i === 'rotten_flesh')).length;
+      if (slimeMatCount >= 4 && slimeMatCount === nonNullCount) {
+        result = { id: 'slime_block', count: 1 };
+      }
+    }
+
+    // 12. Chair 3x3: 3 wooden_planks + 2 sticks in chair formation
+    if (!result) {
+      const plankCount = items.filter(i => i === 'wooden_planks').length;
+      const stickCount = items.filter(i => i === 'stick').length;
+      if (plankCount >= 3 && stickCount >= 2 && (plankCount + stickCount === nonNullCount)) {
+        result = { id: 'chair', count: 2 };
+      }
+    }
+
+    // 13. Dining Table 3x3: 3 planks along a row + 2 or 4 sticks/planks underneath
+    if (!result) {
+      const plankCount = items.filter(i => i === 'wooden_planks').length;
+      const stickCount = items.filter(i => i === 'stick').length;
+      if ((items[0] === 'wooden_planks' && items[1] === 'wooden_planks' && items[2] === 'wooden_planks' && nonNullCount >= 5) ||
+          (plankCount >= 3 && (stickCount >= 2 || plankCount >= 5))) {
+        result = { id: 'dining_table', count: 1 };
+      }
+    }
+
+    // 14. Painting 3x3: 8 sticks surrounding 1 wool in center (Classic Minecraft recipe)
+    if (!result) {
+      if (items[4] === 'wool' && items.every((id, idx) => idx === 4 || id === 'stick')) {
+        result = { id: 'painting', count: 1 };
+      } else {
+        const stickCount = items.filter(i => i === 'stick').length;
+        const woolCount = items.filter(i => i === 'wool').length;
+        if (stickCount >= 4 && woolCount >= 1 && (stickCount + woolCount === nonNullCount)) {
+          result = { id: 'painting', count: 1 };
+        }
+      }
+    }
+
+    // 15. Park Bench 3x3: 3 planks along row + 2 iron ingots / cobblestone / sticks as legs
+    if (!result) {
+      const plankCount = items.filter(i => i === 'wooden_planks').length;
+      const legCount = items.filter(i => i === 'stick' || i === 'iron_ingot' || i === 'cobblestone').length;
+      if (plankCount >= 3 && legCount >= 2 && (plankCount + legCount === nonNullCount)) {
+        result = { id: 'bench', count: 1 };
+      }
+    }
+
+    // 16. Bicycle 3x3: 2 iron ingots (gears/wheels) + 3 sticks (frame/fork/bars) + 1 wool/planks (saddle)
+    if (!result) {
+      const ironCount = items.filter(i => i === 'iron_ingot').length;
+      const stickCount = items.filter(i => i === 'stick').length;
+      const seatCount = items.filter(i => i === 'wool' || i === 'wooden_planks' || i === 'leather').length;
+      if (ironCount >= 2 && stickCount >= 2 && (ironCount + stickCount + seatCount === nonNullCount)) {
+        result = { id: 'bicycle', count: 1 };
+      }
+    }
+
     this.craft3Out = result;
   }
 
@@ -814,9 +1050,76 @@ export class InventoryManager {
   // Village Trading Logics
   renderTrades() {
     const tradeListDiv = document.getElementById('trade-list');
-    tradeListDiv.innerHTML = '';
+    if (tradeListDiv) tradeListDiv.innerHTML = '';
     
     if (!this.activeVillager) return;
+
+    // Populate Villager Identity Header & Initial Dialogue
+    const v = this.activeVillager;
+    const nameLabel = document.getElementById('villager-name-label');
+    const traitBadge = document.getElementById('villager-trait-badge');
+    const titleLabel = document.getElementById('villager-title-label');
+    const avatarEl = document.querySelector('.villager-avatar');
+    const speechEl = document.getElementById('villager-speech-bubble');
+    const compBadge = document.getElementById('villager-companion-badge');
+    const trustScoreLabel = document.getElementById('villager-trust-score-label');
+    const trustProgressFill = document.getElementById('villager-trust-progress-fill');
+
+    if (nameLabel && v.name) nameLabel.textContent = v.name;
+    if (traitBadge && v.trait) {
+      traitBadge.textContent = v.age === 'child' ? '🧒 Child' : v.trait;
+    }
+    if (titleLabel && v.profession) titleLabel.textContent = v.profession;
+    if (avatarEl && v.avatar) avatarEl.textContent = v.avatar;
+
+    const activityPill = document.getElementById('villager-activity-pill');
+    if (activityPill) {
+      activityPill.textContent = v.activityLabel || 'Town Duties';
+    }
+    const familyPill = document.getElementById('villager-family-pill');
+    if (familyPill) {
+      if (v.familyMembers && v.familyMembers.length > 0) {
+        const kin = v.familyMembers.map(m => m.name.split(' ')[0]).join(' & ');
+        familyPill.textContent = `🏡 House ${v.surname || ''} • Family: ${kin}`;
+      } else {
+        familyPill.textContent = `🏡 Vivefall Resident`;
+      }
+    }
+
+    // Companion status badge
+    if (compBadge) {
+      if (v.isCompanion) {
+        compBadge.classList.remove('hidden');
+        compBadge.textContent = v.companionOrder === 'wait' ? '🛡️ Guarding' : '👑 Following';
+      } else {
+        compBadge.classList.add('hidden');
+      }
+    }
+
+    // Trust meter update
+    if (v.getTrustTier) {
+      const tier = v.getTrustTier();
+      if (trustScoreLabel) {
+        trustScoreLabel.textContent = `${v.trust} / 100 • ${tier.title}`;
+        trustScoreLabel.style.color = tier.color;
+      }
+      if (trustProgressFill) {
+        trustProgressFill.style.width = `${v.trust}%`;
+        trustProgressFill.style.backgroundColor = tier.color;
+      }
+    }
+
+    // Initial Greeting
+    if (speechEl && v.getSkyrimDialogue && (!speechEl.textContent || speechEl.dataset.villagerId !== String(v.name))) {
+      const greet = v.getSkyrimDialogue('greet');
+      speechEl.textContent = typeof greet === 'string' ? greet : greet.response;
+      speechEl.dataset.villagerId = String(v.name);
+    }
+
+    // Render Skyrim-Style Dialogue Choices
+    this.renderSkyrimDialogue();
+
+    if (!tradeListDiv) return;
 
     this.activeVillager.trades.forEach((trade, idx) => {
       const row = document.createElement('div');
@@ -908,8 +1211,338 @@ export class InventoryManager {
     this.addItem(trade.output.id, trade.output.count);
     this.engine.unlockAchievement('trade');
 
+    // A fair trade increases trust with the villager! (+5 Trust)
+    if (this.activeVillager && typeof this.activeVillager.changeTrust === 'function') {
+      this.activeVillager.changeTrust(5, "Fair trading");
+    }
+
     // Refresh visuals
     this.renderAll();
+    this.renderTrades();
+  }
+
+  getItemCount(itemId) {
+    let count = 0;
+    const checkItem = (item) => {
+      if (!item) return;
+      if (itemId === 'flower') {
+        if (item.id === 'dandelion' || item.id === 'poppy' || item.id === 'flower' || item.id === 'rose') {
+          count += item.count;
+        }
+      } else if (item.id === itemId) {
+        count += item.count;
+      }
+    };
+    this.storage.forEach(checkItem);
+    this.hotbar.forEach(checkItem);
+    return count;
+  }
+
+  consumeItem(itemId, amount = 1) {
+    let remaining = amount;
+    const processSlot = (slots, idx) => {
+      const item = slots[idx];
+      if (!item || remaining <= 0) return;
+      let matches = false;
+      if (itemId === 'flower') {
+        matches = (item.id === 'dandelion' || item.id === 'poppy' || item.id === 'flower' || item.id === 'rose');
+      } else {
+        matches = (item.id === itemId);
+      }
+      if (matches) {
+        const take = Math.min(item.count, remaining);
+        item.count -= take;
+        remaining -= take;
+        if (item.count <= 0) slots[idx] = null;
+      }
+    };
+
+    for (let i = 0; i < this.hotbar.length; i++) processSlot(this.hotbar, i);
+    for (let i = 0; i < this.storage.length; i++) processSlot(this.storage, i);
+    this.renderInventory();
+    this.renderHotbar();
+    return remaining <= 0;
+  }
+
+  renderSkyrimDialogue() {
+    const container = document.getElementById('skyrim-dialogue-topics');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const v = this.activeVillager;
+    if (!v) return;
+
+    const achievements = this.engine.achievements || {};
+    const breadCount = this.getItemCount('bread');
+    const flowerCount = this.getItemCount('flower');
+    const emeraldCount = this.getItemCount('emerald');
+    const appleCount = this.getItemCount('apple');
+    const hasDiamonds = this.getItemCount('diamond') > 0 || achievements['mine_diamond'];
+    const hasIron = this.getItemCount('iron_sword') > 0 || this.getItemCount('iron_ingot') > 0 || achievements['smelt_iron'];
+
+    const categories = [];
+
+    // Category 1: Introductions & Inquiries
+    const introOptions = [
+      {
+        id: 'who_is_zuzu',
+        text: '🗣️ "I am Zuzu. I awoke in this realm and mean your folk no harm."',
+        tag: !v.discussedTopics.has('who_is_zuzu') ? '+10 Trust' : 'Discussed',
+        enabled: true
+      },
+      {
+        id: 'about_villager',
+        text: `🔍 "Tell me about your trade and duties as ${v.profession.split('•')[0].trim()}."`,
+        tag: !v.discussedTopics.has('about_villager') ? '+6 Trust' : 'Discussed',
+        enabled: true
+      },
+      {
+        id: 'why_fear_night',
+        text: '🌙 "Why do the villagers bar their doors and fear the night so deeply?"',
+        tag: !v.discussedTopics.has('why_fear_night') ? '+6 Trust' : 'Discussed',
+        enabled: true
+      },
+      {
+        id: 'about_family',
+        text: '🏡 "Tell me about your family and life here in town."',
+        tag: !v.discussedTopics.has('about_family') ? '+8 Trust' : 'Discussed',
+        enabled: true
+      },
+      {
+        id: 'about_schedule',
+        text: '⏰ "What does your daily routine look like?"',
+        tag: !v.discussedTopics.has('about_schedule') ? '+6 Trust' : 'Discussed',
+        enabled: true
+      }
+    ];
+    categories.push({ title: 'Introductions & Village Inquiries', options: introOptions });
+
+    // Category 2: Skyrim Gameplay Deed Recognition
+    const deedOptions = [];
+    if (achievements['defeat_mobs']) {
+      deedOptions.push({
+        id: 'deed_monsters',
+        text: '⚔️ "I have slain the night fiends prowling near the village gates."',
+        tag: !v.discussedTopics.has('deed_monsters') ? '+12 Trust' : 'Acknowledged',
+        enabled: true
+      });
+    }
+    if (hasDiamonds) {
+      deedOptions.push({
+        id: 'deed_diamond',
+        text: '💎 "Look at these deep-cavern diamonds I have unearthed."',
+        tag: !v.discussedTopics.has('deed_diamond') ? '+10 Trust' : 'Acknowledged',
+        enabled: true
+      });
+    }
+    if (hasIron) {
+      deedOptions.push({
+        id: 'deed_iron',
+        text: '🔨 "I have mastered the furnace and forged tempered iron weapons."',
+        tag: !v.discussedTopics.has('deed_iron') ? '+8 Trust' : 'Acknowledged',
+        enabled: true
+      });
+    }
+    if (achievements['craft_bow']) {
+      deedOptions.push({
+        id: 'deed_bow',
+        text: '🏹 "I crafted a bow to deal with the nocturnal snipers."',
+        tag: !v.discussedTopics.has('deed_bow') ? '+8 Trust' : 'Acknowledged',
+        enabled: true
+      });
+    }
+    if (this.engine.darkCastleReady) {
+      deedOptions.push({
+        id: 'deed_dark_castle',
+        text: '🏰 "I have shattered all 5 Ancient Seals of the Dark Castle!"',
+        tag: !v.discussedTopics.has('deed_dark_castle') ? '+20 Trust' : 'Legendary',
+        enabled: true
+      });
+    }
+
+    if (deedOptions.length > 0) {
+      categories.push({ title: 'Gameplay Deeds & Heroic Feats', options: deedOptions });
+    }
+
+    // Category 3: Lore & Survival Wisdom
+    const loreOptions = [
+      { id: 'lore_dark_king', text: '📖 "Tell me more about the Dark King and his necrotic curse."', tag: 'Lore', enabled: true },
+      { id: 'lore_survival_tips', text: '🗺️ "What survival secrets can you share about the wilderness?"', tag: 'Advice', enabled: true },
+      { id: 'lore_village_rumors', text: '💬 "Have you heard any rumors or whispers from other settlements?"', tag: 'Rumor', enabled: true }
+    ];
+    categories.push({ title: 'Lore of Vivefall', options: loreOptions });
+
+    // Category 4: Offer Gifts
+    const giftOptions = [
+      {
+        id: 'gift_bread',
+        text: `🍞 "Accept this loaf of warm bread." (${breadCount} in bag)`,
+        tag: '+8 Trust',
+        enabled: breadCount > 0
+      },
+      {
+        id: 'gift_flower',
+        text: `🌸 "I picked this wild flower for you." (${flowerCount} in bag)`,
+        tag: '+12 Trust',
+        enabled: flowerCount > 0
+      },
+      {
+        id: 'gift_apple',
+        text: `🍎 "Have a crisp fresh apple." (${appleCount} in bag)`,
+        tag: '+10 Trust',
+        enabled: appleCount > 0
+      },
+      {
+        id: 'gift_emerald',
+        text: `💎 "Accept this sparkling emerald." (${emeraldCount} in bag)`,
+        tag: '+16 Trust',
+        enabled: emeraldCount > 0
+      }
+    ];
+    categories.push({ title: 'Offer a Gift (Build Trust)', options: giftOptions });
+
+    // Category 5: Companion Orders & Alliance (Available at max trust = 100)
+    const companionOptions = [];
+    if (v.trust >= 100) {
+      if (v.age === 'child') {
+        companionOptions.push({
+          id: 'recruit_companion',
+          text: '⭐ "You\'re my best friend in the whole village, little one!"',
+          tag: v.claimedChildGift ? 'Best Friends' : 'Lucky Gift!',
+          enabled: true,
+          gold: true
+        });
+      } else {
+        if (!v.isCompanion) {
+          companionOptions.push({
+            id: 'recruit_companion',
+            text: '⚔️ "Will you fight by my side as my sworn companion?" [Recruit]',
+            tag: 'Follow & Defend',
+            enabled: true,
+            gold: true
+          });
+        } else {
+          if (v.companionOrder === 'wait') {
+            companionOptions.push({
+              id: 'companion_follow',
+              text: '🚶 "Follow me, let us continue our adventure."',
+              tag: 'Follow Order',
+              enabled: true,
+              gold: true
+            });
+          } else {
+            companionOptions.push({
+              id: 'companion_wait',
+              text: '✋ "Wait here and guard this position."',
+              tag: 'Guard Order',
+              enabled: true,
+              gold: true
+            });
+          }
+          companionOptions.push({
+            id: 'companion_dismiss',
+            text: '🕊️ "It is time for us to part ways for now. Return to the village."',
+            tag: 'Dismiss Order',
+            enabled: true
+          });
+        }
+      }
+      categories.push({ title: 'Companion Orders & Bond', options: companionOptions });
+    }
+
+    // Render categorized options
+    categories.forEach(cat => {
+      const catDiv = document.createElement('div');
+      catDiv.className = 'skyrim-dialogue-category';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'skyrim-category-title';
+      titleEl.textContent = cat.title;
+      catDiv.appendChild(titleEl);
+
+      cat.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = `skyrim-dialogue-option ${opt.gold ? 'gold-companion' : ''} ${!opt.enabled ? 'disabled' : ''}`;
+        
+        btn.innerHTML = `
+          <div class="skyrim-option-left">
+            <span class="skyrim-option-chevron">›</span>
+            <span class="skyrim-option-text">${opt.text}</span>
+          </div>
+          <span class="skyrim-trust-tag">${opt.tag}</span>
+        `;
+
+        if (opt.enabled) {
+          btn.addEventListener('click', () => {
+            this.handleSkyrimTopicSelect(opt.id);
+          });
+        }
+
+        catDiv.appendChild(btn);
+      });
+
+      container.appendChild(catDiv);
+    });
+  }
+
+  handleSkyrimTopicSelect(topicId) {
+    const v = this.activeVillager;
+    if (!v) return;
+
+    this.engine.sounds?.playPop?.();
+
+    const res = v.getSkyrimDialogue(topicId);
+
+    // Consume gift items if applicable
+    if (res.giftConsumed) {
+      this.consumeItem(res.giftConsumed, 1);
+    }
+
+    // Child lucky reward
+    if (res.childGift && !v.claimedChildGift) {
+      v.claimedChildGift = true;
+      this.addItem('emerald', 2);
+      v.showTrustNotification(`🎁 ${v.name} gifted you 2 Lucky Emeralds!`, '#fbbf24');
+    }
+
+    // Apply trust gain
+    if (res.trustDelta) {
+      v.changeTrust(res.trustDelta);
+    }
+
+    // Handle companion orders
+    if (res.companionAction === 'recruit') {
+      v.isCompanion = true;
+      v.companionOrder = 'follow';
+      v.health = 40;
+      v.maxHealth = 40;
+      if (v.companionSwordMesh) v.companionSwordMesh.visible = true;
+      v.showTrustNotification(`👑 ${v.name} is now your active companion! They will follow and defend you!`, '#fbbf24');
+    } else if (res.companionAction === 'follow') {
+      v.companionOrder = 'follow';
+      v.showTrustNotification(`🚶 ${v.name} is following you closely.`, '#38bdf8');
+    } else if (res.companionAction === 'wait') {
+      v.companionOrder = 'wait';
+      v.waitAnchorPos = v.position.clone();
+      v.showTrustNotification(`✋ ${v.name} will guard this position.`, '#f59e0b');
+    } else if (res.companionAction === 'dismiss') {
+      v.isCompanion = false;
+      v.companionOrder = 'none';
+      if (v.companionSwordMesh) v.companionSwordMesh.visible = false;
+      v.showTrustNotification(`🕊️ ${v.name} was dismissed and returned to village life.`, '#94a3b8');
+    }
+
+    // Update speech bubble with smooth fade
+    const speechEl = document.getElementById('villager-speech-bubble');
+    if (speechEl) {
+      speechEl.style.opacity = '0.35';
+      setTimeout(() => {
+        speechEl.textContent = res.response;
+        speechEl.style.opacity = '1';
+      }, 120);
+    }
+
+    // Re-render UI to update trust bar, gift counts, and unlocked options
     this.renderTrades();
   }
 
@@ -929,7 +1562,7 @@ export class InventoryManager {
       const item = chestItems[i];
       if (item) {
         slot.innerHTML = `
-          <div class="item-icon">${ITEM_SVGS[item.id]}</div>
+          <div class="item-icon">${ITEM_SVGS[item.id] || ''}</div>
           <span class="item-count">${item.count > 1 ? item.count : ''}</span>
         `;
       }
@@ -942,7 +1575,10 @@ export class InventoryManager {
     // 1. Cursor Item tracker
     const dragDiv = document.getElementById('dragged-item');
     if (this.cursorItem) {
-      dragDiv.innerHTML = ITEM_SVGS[this.cursorItem.id];
+      dragDiv.innerHTML = `
+        <div class="item-icon" style="width:100%;height:100%">${ITEM_SVGS[this.cursorItem.id] || ''}</div>
+        <span class="item-count" style="position:absolute;bottom:-2px;right:0px;font-size:18px;font-family:'VT323',monospace;color:#ffff55;text-shadow:1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">${this.cursorItem.count > 1 ? this.cursorItem.count : ''}</span>
+      `;
       dragDiv.classList.remove('hidden');
     } else {
       dragDiv.innerHTML = '';
@@ -979,7 +1615,7 @@ export class InventoryManager {
       const item = this.hotbar[i];
       if (item) {
         slot.innerHTML = `
-          <div class="item-icon">${ITEM_SVGS[item.id]}</div>
+          <div class="item-icon">${ITEM_SVGS[item.id] || ''}</div>
           <span class="item-count">${item.count > 1 ? item.count : ''}</span>
         `;
       }
@@ -999,7 +1635,9 @@ export class InventoryManager {
     
     // 2x2 Output
     const craft2OutSlot = document.querySelector('.craft-out-2');
-    craft2OutSlot.innerHTML = this.craft2Out ? `<div class="item-icon">${ITEM_SVGS[this.craft2Out.id]}</div><span class="item-count">${this.craft2Out.count > 1 ? this.craft2Out.count : ''}</span>` : '';
+    if (craft2OutSlot) {
+      craft2OutSlot.innerHTML = this.craft2Out ? `<div class="item-icon">${ITEM_SVGS[this.craft2Out.id] || ''}</div><span class="item-count">${this.craft2Out.count > 1 ? this.craft2Out.count : ''}</span>` : '';
+    }
 
     // 4. Creative palette scroll list (infinite picking)
     const creativePalette = document.getElementById('creative-item-grid');
@@ -1009,7 +1647,7 @@ export class InventoryManager {
         const slot = document.createElement('div');
         slot.className = 'slot';
         slot.dataset.slot = `creative-tile-${itemId}`;
-        slot.innerHTML = `<div class="item-icon">${ITEM_SVGS[itemId]}</div>`;
+        slot.innerHTML = `<div class="item-icon">${ITEM_SVGS[itemId] || ''}</div>`;
         creativePalette.appendChild(slot);
       });
       paintSlots(document.getElementById('creative-hotbar-grid'), 'hotbar', this.hotbar);
@@ -1025,12 +1663,14 @@ export class InventoryManager {
       const craft3Inputs = document.querySelectorAll('.craft-in-3');
       craft3Inputs.forEach((slot, i) => {
         const item = this.craft3In[i];
-        slot.innerHTML = item ? `<div class="item-icon">${ITEM_SVGS[item.id]}</div><span class="item-count">${item.count > 1 ? item.count : ''}</span>` : '';
+        slot.innerHTML = item ? `<div class="item-icon">${ITEM_SVGS[item.id] || ''}</div><span class="item-count">${item.count > 1 ? item.count : ''}</span>` : '';
       });
       
       // 3x3 output
       const craft3OutSlot = document.querySelector('.craft-out-3');
-      craft3OutSlot.innerHTML = this.craft3Out ? `<div class="item-icon">${ITEM_SVGS[this.craft3Out.id]}</div><span class="item-count">${this.craft3Out.count > 1 ? this.craft3Out.count : ''}</span>` : '';
+      if (craft3OutSlot) {
+        craft3OutSlot.innerHTML = this.craft3Out ? `<div class="item-icon">${ITEM_SVGS[this.craft3Out.id] || ''}</div><span class="item-count">${this.craft3Out.count > 1 ? this.craft3Out.count : ''}</span>` : '';
+      }
     }
 
     // 6. Chest Storage Panel grids
@@ -1049,10 +1689,10 @@ export class InventoryManager {
 
       // Setup inputs visuals
       const in1 = document.querySelector('.slot[data-slot="trade-in-1"]');
-      in1.innerHTML = this.tradeIn1 ? `<div class="item-icon">${ITEM_SVGS[this.tradeIn1.id]}</div><span class="item-count">${this.tradeIn1.count > 1 ? this.tradeIn1.count : ''}</span>` : '';
+      if (in1) in1.innerHTML = this.tradeIn1 ? `<div class="item-icon">${ITEM_SVGS[this.tradeIn1.id]}</div><span class="item-count">${this.tradeIn1.count > 1 ? this.tradeIn1.count : ''}</span>` : '';
       
       const out = document.querySelector('.slot[data-slot="trade-out"]');
-      out.innerHTML = this.tradeOut ? `<div class="item-icon">${ITEM_SVGS[this.tradeOut.id]}</div><span class="item-count">${this.tradeOut.count > 1 ? this.tradeOut.count : ''}</span>` : '';
+      if (out) out.innerHTML = this.tradeOut ? `<div class="item-icon">${ITEM_SVGS[this.tradeOut.id]}</div><span class="item-count">${this.tradeOut.count > 1 ? this.tradeOut.count : ''}</span>` : '';
     }
 
     // 8. Armor slots UI

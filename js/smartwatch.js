@@ -930,7 +930,30 @@ export class SmartWatchController {
       }
 
       case 'setspawn': {
-        this.logTerminal('Spawn point set to current player location.', 'info');
+        if (this.engine.player) {
+          const p = this.engine.player.position;
+          this.engine.player.spawnPoint = {
+            x: Math.round(p.x * 10) / 10,
+            y: Math.round(p.y * 10) / 10,
+            z: Math.round(p.z * 10) / 10
+          };
+          this.logTerminal(`Spawn point set to [${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}].`, 'info');
+          if (this.engine.showToast) {
+            this.engine.showToast(`📍 Spawn point set to [${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}]`, '#22c55e');
+          }
+        }
+        break;
+      }
+
+      case 'spawn': {
+        if (this.engine.player) {
+          const sp = this.engine.player.spawnPoint || { x: 0, y: this.engine.world.getTerrainHeight(0, 0) + 2, z: 0 };
+          this.engine.player.position.set(sp.x, sp.y, sp.z);
+          this.logTerminal(`Teleported to spawn point [${Math.floor(sp.x)}, ${Math.floor(sp.y)}, ${Math.floor(sp.z)}].`, 'info');
+          if (this.engine.showToast) {
+            this.engine.showToast(`✨ Teleported to spawn point!`, '#38bdf8');
+          }
+        }
         break;
       }
 
@@ -950,7 +973,8 @@ export class SmartWatchController {
           <div>/gamemode &lt;creative|survival&gt;</div>
           <div>/fly &lt;on|off&gt;</div>
           <div>/heal</div>
-          <div>/setspawn</div>
+          <div>/setspawn (sets custom spawn point)</div>
+          <div>/spawn (teleport to spawn point)</div>
           <div>/kill</div>
         `, 'info');
         break;
@@ -1115,31 +1139,8 @@ export class SmartWatchController {
   }
 
   playChimeSound() {
-    try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
-      const ctx = new AudioContext();
-      if (ctx.state === 'suspended') ctx.resume();
-
-      const now = ctx.currentTime;
-      // High-register polite digital chime
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(987.77, now); // B5
-      osc.frequency.exponentialRampToValueAtTime(1318.51, now + 0.08); // E6
-
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc.stop(now + 0.36);
-    } catch (e) {
-      // Audio context might fail on un-interacted policy
+    if (this.engine?.sounds?.playChime) {
+      this.engine.sounds.playChime();
     }
   }
 

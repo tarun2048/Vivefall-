@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ZuzuCharacterModel } from './zuzu_model.js?v=4';
-import { BLOCK } from './world.js?v=4';
+import { ZuzuCharacterModel } from './zuzu_model.js?v=8';
+import { BLOCK } from './world.js?v=8';
 
 /**
  * RemotePlayer represents another player in the multiplayer session.

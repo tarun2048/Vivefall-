@@ -173,7 +173,7 @@ function createZuzuPixarFaceTexture() {
   ctx.stroke();
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.encoding = THREE.sRGBEncoding;
   texture.generateMipmaps = true;
   return texture;
 }
@@ -599,6 +599,8 @@ export class ZuzuCharacterModel {
 
       const forearmGroup = new THREE.Group();
       forearmGroup.position.set(0, -0.36, 0);
+      if (side === -1) this.leftForearmGroup = forearmGroup;
+      else this.rightForearmGroup = forearmGroup;
 
       const foreGeom = new THREE.CylinderGeometry(0.085, 0.075, 0.32, 16);
       foreGeom.translate(0, -0.14, 0);
@@ -687,6 +689,8 @@ export class ZuzuCharacterModel {
       // Bare Knee & Calf
       const calfGroup = new THREE.Group();
       calfGroup.position.set(0, -0.38, 0);
+      if (side === -1) this.leftCalfGroup = calfGroup;
+      else this.rightCalfGroup = calfGroup;
 
       const legSkinGeom = new THREE.CylinderGeometry(0.1, 0.09, 0.38, 16);
       legSkinGeom.translate(0, -0.19, 0);
@@ -873,6 +877,81 @@ export class ZuzuCharacterModel {
       this.leftArmGroup.rotation.x = 0.5;
       this.rightArmGroup.rotation.x = -0.5;
     }
+  }
+
+  // True seated pose for chairs & park benches (hips seated, knees bent 90 deg!)
+  setSittingPose() {
+    this.torsoGroup.position.y = 1.32;
+    this.torsoGroup.rotation.set(0, 0, 0);
+    this.headGroup.rotation.set(0, 0, 0);
+    this.leftLegGroup.rotation.set(-Math.PI / 2, 0, 0.04);
+    this.rightLegGroup.rotation.set(-Math.PI / 2, 0, -0.04);
+    if (this.leftCalfGroup) this.leftCalfGroup.rotation.x = Math.PI / 2;
+    if (this.rightCalfGroup) this.rightCalfGroup.rotation.x = Math.PI / 2;
+    this.leftArmGroup.rotation.set(-0.25, 0, -0.1);
+    this.rightArmGroup.rotation.set(-0.25, 0, 0.1);
+    if (this.leftForearmGroup) this.leftForearmGroup.rotation.x = -0.35;
+    if (this.rightForearmGroup) this.rightForearmGroup.rotation.x = -0.35;
+  }
+
+  // Realistic athletic cycling pose (leaning forward, hands gripping bars, knees pedaling!)
+  setRidingPose(crankAngle = 0, steerAngle = 0) {
+    this.torsoGroup.position.y = 1.24;
+    this.torsoGroup.scale.set(1, 1, 1);
+    this.torsoGroup.rotation.set(0.36, -steerAngle * 0.12, 0);
+    this.headGroup.rotation.set(-0.30, steerAngle * 0.22, 0);
+
+    // Hands reach forward to handlebar grips (follow steering!)
+    this.leftArmGroup.rotation.set(-1.38 - steerAngle * 0.08, 0.18 + steerAngle * 0.15, -0.14);
+    this.rightArmGroup.rotation.set(-1.38 + steerAngle * 0.08, -0.18 + steerAngle * 0.15, 0.14);
+    if (this.leftForearmGroup) this.leftForearmGroup.rotation.x = -0.22;
+    if (this.rightForearmGroup) this.rightForearmGroup.rotation.x = -0.22;
+
+    // Synchronized left/right pedaling (180 degrees out of phase)
+    const pR = crankAngle;
+    const pL = crankAngle + Math.PI;
+    // Right leg
+    this.rightLegGroup.rotation.set(-0.82 + Math.sin(pR) * 0.34, 0, -0.10);
+    if (this.rightCalfGroup) this.rightCalfGroup.rotation.x = 0.72 - Math.cos(pR) * 0.38;
+    // Left leg
+    this.leftLegGroup.rotation.set(-0.82 + Math.sin(pL) * 0.34, 0, 0.10);
+    if (this.leftCalfGroup) this.leftCalfGroup.rotation.x = 0.72 - Math.cos(pL) * 0.38;
+
+    if (this.backpackGroup) this.backpackGroup.rotation.x = 0.08 + Math.abs(Math.sin(crankAngle)) * 0.04;
+  }
+
+  // Smooth swimming stroke pose for 3rd-person water swimming
+  setSwimmingPose(delta, isMoving = false) {
+    this.animTime += delta;
+    const t = this.animTime;
+    const freq = isMoving ? 6.5 : 2.8;
+    this.torsoGroup.position.y = 1.28 + Math.sin(t * 2.5) * 0.04;
+    this.torsoGroup.rotation.set(isMoving ? 0.85 : 0.25, 0, 0);
+    this.headGroup.rotation.set(isMoving ? -0.65 : 0, 0, 0);
+    this.leftArmGroup.rotation.set(-1.1 + Math.sin(t * freq) * 0.65, 0, -0.35);
+    this.rightArmGroup.rotation.set(-1.1 - Math.sin(t * freq) * 0.65, 0, 0.35);
+    if (this.leftForearmGroup) this.leftForearmGroup.rotation.x = -0.3;
+    if (this.rightForearmGroup) this.rightForearmGroup.rotation.x = -0.3;
+    this.leftLegGroup.rotation.set(Math.sin(t * freq * 1.4) * 0.42, 0, 0);
+    this.rightLegGroup.rotation.set(-Math.sin(t * freq * 1.4) * 0.42, 0, 0);
+    if (this.leftCalfGroup) this.leftCalfGroup.rotation.x = 0.25;
+    if (this.rightCalfGroup) this.rightCalfGroup.rotation.x = 0.25;
+  }
+
+  // Reset all limb joints back to neutral standing pose
+  resetPose() {
+    this.torsoGroup.position.y = 1.32;
+    this.torsoGroup.rotation.set(0, 0, 0);
+    this.headGroup.rotation.set(0, 0, 0);
+    this.leftLegGroup.rotation.set(0, 0, 0);
+    this.rightLegGroup.rotation.set(0, 0, 0);
+    if (this.leftCalfGroup) this.leftCalfGroup.rotation.set(0, 0, 0);
+    if (this.rightCalfGroup) this.rightCalfGroup.rotation.set(0, 0, 0);
+    this.leftArmGroup.rotation.set(0.05, 0, 0.1);
+    this.rightArmGroup.rotation.set(0.05, 0, -0.1);
+    if (this.leftForearmGroup) this.leftForearmGroup.rotation.set(0, 0, 0);
+    if (this.rightForearmGroup) this.rightForearmGroup.rotation.set(0, 0, 0);
+    if (this.backpackGroup) this.backpackGroup.rotation.set(0, 0, 0);
   }
 
   dispose() {

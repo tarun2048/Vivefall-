@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { generateTextureAtlasCanvas } from './textures.js?v=8';
 
 // Block ID declarations
 export const BLOCK = {
@@ -40,7 +41,11 @@ export const BLOCK = {
   LANTERN: 34,
   LANTERN_ON: 35,
   GLOW_BLOCK: 36,
-  GLOW_BLOCK_ON: 37
+  GLOW_BLOCK_ON: 37,
+  SLIME_BLOCK: 38,
+  CHAIR: 39,
+  TABLE: 40,
+  BENCH: 41
 };
 
 // Define block characteristics
@@ -82,7 +87,11 @@ export const BLOCK_DEFS = {
   [BLOCK.LANTERN]: { name: 'Lantern (Off)', solid: false, transparent: true, isCustomMesh: true, light: 0 },
   [BLOCK.LANTERN_ON]: { name: 'Lantern', solid: false, transparent: true, isCustomMesh: true, light: 15 },
   [BLOCK.GLOW_BLOCK]: { name: 'Glowing Block (Off)', solid: true, transparent: false, top: 43, side: 43, bottom: 43, light: 0 },
-  [BLOCK.GLOW_BLOCK_ON]: { name: 'Glowing Block', solid: true, transparent: false, top: 44, side: 44, bottom: 44, light: 15 }
+  [BLOCK.GLOW_BLOCK_ON]: { name: 'Glowing Block', solid: true, transparent: false, top: 44, side: 44, bottom: 44, light: 15 },
+  [BLOCK.SLIME_BLOCK]: { name: 'Slime Block', solid: true, transparent: true, top: 48, side: 48, bottom: 48, bouncy: true },
+  [BLOCK.CHAIR]: { name: 'Wooden Chair', solid: true, transparent: false, isCustomMesh: true, top: 50, side: 50, bottom: 50 },
+  [BLOCK.TABLE]: { name: 'Dining Table', solid: true, transparent: false, isCustomMesh: true, top: 51, side: 51, bottom: 51 },
+  [BLOCK.BENCH]: { name: 'Park Bench', solid: true, transparent: false, isCustomMesh: true, top: 50, side: 50, bottom: 50 }
 };
 
 export class World {
@@ -101,6 +110,9 @@ export class World {
     this.chunkMeshes = new Map(); // Key: 'cx,cz' -> THREE.Mesh
     this.dirtyChunks = new Set(); // Key: 'cx,cz' -> Chunks requiring mesh rebuild
     this.modifications = {}; // Key: 'x,y,z' -> blockId
+    this.modsByChunk = new Map(); // Key: 'cx,cz' -> Array of { x, y, z, key }
+    this.waterFlowLevels = new Map(); // Key: 'x,y,z' -> spread distance (0 = source, max 4)
+    this._lastPlayerChunkKey = null;
 
     this.textureAtlas = null;
     this.material = null;
@@ -113,576 +125,42 @@ export class World {
     this.fallingBlocks = [];
     this.flowingWater = [];
     this.loadedTorches = new Map(); // Key: 'cx,cz' -> Array of {x, y, z} torch positions in that chunk
+    this.customBlockOverrides = {}; // Map: tileIndex -> dataUrl (base64)
+    this.voxelShape = 'boxy'; // 'boxy' | 'beveled' | 'circular'
+    this.wireframeMode = false;
   }
 
-  // Generates 64 pixel art textures on a single 512x512 canvas (8x8 grid of 64x64 tiles)
+  // Generates 64 textures on a single 512x512 canvas supporting multiple texture packs
   createTextureAtlas() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    
-    // Helper to paint high-quality 2x2 noise-based textures with depth
-    const paintNoise = (x, y, w, h, baseColor, noiseColors) => {
-      ctx.fillStyle = baseColor;
-      ctx.fillRect(x, y, w, h);
-      for (let px = 0; px < w; px += 2) {
-        for (let py = 0; py < h; py += 2) {
-          if (Math.random() > 0.4) {
-            ctx.fillStyle = noiseColors[Math.floor(Math.random() * noiseColors.length)];
-            ctx.fillRect(x + px, y + py, 2, 2);
-          }
-        }
-      }
-    };
+    this.currentTexturePack = this.currentTexturePack || 'default';
+    const canvas = generateTextureAtlasCanvas(this.currentTexturePack);
 
-    const paintAO = (x, y, w, h) => {
-      // Subtle top/left lighting, bottom/right shadow
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(x, y, w, 2);
-      ctx.fillRect(x, y, 2, h);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-      ctx.fillRect(x, y + h - 2, w, 2);
-      ctx.fillRect(x + w - 2, y, 2, h);
-    };
-
-    // Row 0
-    // 0: Grass Top
-    paintNoise(0, 0, 64, 64, '#5c8e32', ['#4d7529', '#70ab3e', '#3e5c21', '#669c37']);
-    paintAO(0, 0, 64, 64);
-    
-    // 1: Grass Side
-    paintNoise(64, 0, 64, 64, '#866043', ['#573d26', '#a0734f', '#6d4c33']);
-    // Shaded grass top border hanging down
-    ctx.fillStyle = '#3e5c21'; // Grass shadow border
-    ctx.fillRect(64, 16, 64, 4);
-    for (let dx = 64; dx < 128; dx += 8) {
-      ctx.fillRect(dx, 16, 8, 4 + Math.floor(Math.random() * 3) * 2);
-    }
-    ctx.fillStyle = '#5c8e32'; // Grass top border
-    ctx.fillRect(64, 0, 64, 16);
-    for (let dx = 64; dx < 128; dx += 8) {
-      const h = 16 + Math.floor(Math.random() * 3) * 4;
-      ctx.fillRect(dx, 0, 8, h);
-    }
-    paintAO(64, 0, 64, 64);
-    
-    // 2: Dirt
-    paintNoise(128, 0, 64, 64, '#866043', ['#573d26', '#a0734f', '#44301e', '#755339']);
-    paintAO(128, 0, 64, 64);
-
-    // 3: Stone
-    paintNoise(192, 0, 64, 64, '#7c7c7c', ['#525252', '#939393', '#676767', '#8a8a8a']);
-    // Draw raw stone fissures
-    ctx.fillStyle = '#444444';
-    ctx.fillRect(192 + 8, 12, 16, 2);
-    ctx.fillRect(192 + 24, 14, 2, 8);
-    ctx.fillRect(192 + 36, 44, 18, 2);
-    ctx.fillRect(192 + 12, 32, 2, 12);
-    paintAO(192, 0, 64, 64);
-
-    // 4: Cobblestone
-    paintNoise(256, 0, 64, 64, '#757575', ['#454545', '#919191', '#545454', '#828282']);
-    // Cobblestone brick borders
-    ctx.fillStyle = '#2d2d2d'; // Shadow/mortar lines
-    ctx.fillRect(256, 12, 64, 2);
-    ctx.fillRect(256, 28, 64, 2);
-    ctx.fillRect(256, 44, 64, 2);
-    ctx.fillRect(256, 60, 64, 2);
-    
-    ctx.fillRect(256 + 16, 0, 2, 12);
-    ctx.fillRect(256 + 48, 0, 2, 12);
-    ctx.fillRect(256 + 32, 12, 2, 16);
-    ctx.fillRect(256 + 12, 28, 2, 16);
-    ctx.fillRect(256 + 44, 28, 2, 16);
-    ctx.fillRect(256 + 28, 44, 2, 16);
-    
-    // Highlights
-    ctx.fillStyle = '#b0b0b0';
-    ctx.fillRect(256 + 2, 2, 10, 2);
-    ctx.fillRect(256 + 18, 14, 12, 2);
-    ctx.fillRect(256 + 2, 30, 8, 2);
-    ctx.fillRect(256 + 30, 46, 12, 2);
-    paintAO(256, 0, 64, 64);
-
-    // 5: Wood Side
-    paintNoise(320, 0, 64, 64, '#5c4033', ['#3c271c', '#755444', '#4b3328']);
-    // Bark vertical grooves
-    ctx.fillStyle = '#22140e';
-    ctx.fillRect(320 + 8, 0, 4, 64);
-    ctx.fillRect(320 + 24, 0, 6, 64);
-    ctx.fillRect(320 + 44, 0, 4, 64);
-    ctx.fillRect(320 + 56, 0, 4, 64);
-    // Bark highlights
-    ctx.fillStyle = '#825e4d';
-    ctx.fillRect(320 + 12, 0, 2, 64);
-    ctx.fillRect(320 + 30, 0, 2, 64);
-    ctx.fillRect(320 + 48, 0, 2, 64);
-    paintAO(320, 0, 64, 64);
-
-    // 6: Wood Top
-    paintNoise(384, 0, 64, 64, '#dfbe9f', ['#ccaa88', '#d0ac8b']);
-    // Concentric growth rings
-    ctx.strokeStyle = '#8b5a2b';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(388, 4, 56, 56);
-    ctx.strokeRect(396, 12, 40, 40);
-    ctx.strokeRect(404, 20, 24, 24);
-    ctx.strokeRect(412, 28, 8, 8);
-    // Darker log outer bark boundary
-    ctx.strokeStyle = '#3c271c';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(384, 0, 64, 64);
-    paintAO(384, 0, 64, 64);
-
-    // 7: Leaves
-    paintNoise(448, 0, 64, 64, '#1b4d18', ['#10350d', '#286f24', '#0d220b', '#358a30']);
-    paintAO(448, 0, 64, 64);
-
-    // Row 1
-    // 8: Sand
-    paintNoise(0, 64, 64, 64, '#dfd59f', ['#cfc38c', '#ebdca7', '#d0c386']);
-    // Sand ripples
-    ctx.fillStyle = '#bfae70';
-    ctx.fillRect(0, 76, 20, 2);
-    ctx.fillRect(32, 84, 24, 2);
-    ctx.fillRect(10, 100, 30, 2);
-    ctx.fillRect(40, 114, 24, 2);
-    paintAO(0, 64, 64, 64);
-
-    // 9: Water
-    paintNoise(64, 64, 64, 64, '#4070da', ['#355db5', '#5783eb', '#3f67cc', '#4f7beb']);
-    // Wave highlights
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.fillRect(68, 72, 12, 2);
-    ctx.fillRect(96, 80, 8, 2);
-    ctx.fillRect(80, 96, 16, 2);
-    ctx.fillRect(104, 112, 12, 2);
-    paintAO(64, 64, 64, 64);
-
-    // 10: Glass
-    ctx.clearRect(128, 64, 64, 64);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.fillRect(128, 64, 64, 64);
-    ctx.fillStyle = '#ffffff';
-    // Glass borders
-    ctx.fillRect(128, 64, 64, 4);
-    ctx.fillRect(128, 124, 64, 4);
-    ctx.fillRect(128, 64, 4, 64);
-    ctx.fillRect(188, 64, 4, 64);
-    // Shiny glare streaks
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(138, 74, 8, 4);
-    ctx.fillRect(144, 78, 4, 8);
-    ctx.fillRect(158, 94, 16, 4);
-    ctx.fillRect(170, 98, 4, 12);
-
-    // 11: Crafting Table Top
-    paintNoise(192, 64, 64, 64, '#ab7a4e', ['#7d512a', '#c7986b', '#96673d']);
-    ctx.strokeStyle = '#3d2511';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(196, 68, 56, 56);
-    ctx.beginPath();
-    ctx.moveTo(224, 64); ctx.lineTo(224, 128);
-    ctx.moveTo(192, 96); ctx.lineTo(256, 96);
-    ctx.stroke();
-    // Tiny tool carvings
-    ctx.fillStyle = '#3a210d';
-    ctx.fillRect(202, 74, 8, 8);
-    ctx.fillRect(238, 106, 10, 6);
-    paintAO(192, 64, 64, 64);
-
-    // 12: Crafting Table Side
-    paintNoise(256, 64, 64, 64, '#9e6e43', ['#6e4726', '#ab7a4e']);
-    ctx.fillStyle = '#3d2511'; // Planks texture lines
-    ctx.fillRect(256, 76, 64, 4);
-    ctx.fillRect(256, 112, 64, 4);
-    // Draw hanging tools (saw & hammer)
-    ctx.fillStyle = '#555555';
-    ctx.fillRect(272, 84, 4, 16); // saw blade
-    ctx.fillStyle = '#8b5a2b';
-    ctx.fillRect(270, 80, 8, 4);  // saw handle
-    ctx.fillStyle = '#777';
-    ctx.fillRect(296, 80, 10, 6);  // hammer head
-    ctx.fillStyle = '#8b5a2b';
-    ctx.fillRect(300, 86, 2, 14);  // hammer handle
-    paintAO(256, 64, 64, 64);
-
-    // 13: Chest Side
-    paintNoise(320, 64, 64, 64, '#7a4e2b', ['#533218', '#a06a3f', '#663f20']);
-    ctx.fillStyle = '#3a210d';
-    ctx.strokeRect(322, 66, 60, 60);
-    // Metal strap corners
-    ctx.fillStyle = '#373737';
-    ctx.fillRect(324, 64, 6, 64);
-    ctx.fillRect(374, 64, 6, 64);
-    // Lock plate
-    ctx.fillStyle = '#cccccc';
-    ctx.fillRect(348, 88, 8, 12);
-    ctx.fillStyle = '#ffd700'; // gold latch pin
-    ctx.fillRect(350, 94, 4, 4);
-    paintAO(320, 64, 64, 64);
-
-    // 14: Chest Top
-    paintNoise(384, 64, 64, 64, '#7a4e2b', ['#533218', '#a06a3f']);
-    ctx.fillStyle = '#3a210d';
-    ctx.strokeRect(386, 66, 60, 60);
-    // Metal corner bands
-    ctx.fillStyle = '#373737';
-    ctx.fillRect(388, 64, 6, 64);
-    ctx.fillRect(438, 64, 6, 64);
-    ctx.fillRect(384, 68, 64, 6);
-    ctx.fillRect(384, 118, 64, 6);
-    paintAO(384, 64, 64, 64);
-
-    // 15: Planks
-    paintNoise(448, 64, 64, 64, '#ab7a4e', ['#7d512a', '#c7986b', '#96673d']);
-    ctx.fillStyle = '#3d2511'; // Planks separations
-    ctx.fillRect(448, 76, 64, 4);
-    ctx.fillRect(448, 92, 64, 4);
-    ctx.fillRect(448, 108, 64, 4);
-    // Vertical seams
-    ctx.fillRect(480, 64, 4, 12);
-    ctx.fillRect(464, 80, 4, 12);
-    ctx.fillRect(496, 96, 4, 12);
-    ctx.fillRect(472, 112, 4, 16);
-    paintAO(448, 64, 64, 64);
-
-    // Row 2
-    // 16: Bed Top Head
-    ctx.fillStyle = '#cc2222';
-    ctx.fillRect(0, 128, 64, 64);
-    ctx.fillStyle = '#eeeeee'; // white pillow
-    ctx.fillRect(8, 136, 48, 18);
-    ctx.fillStyle = '#b0b0b0';
-    ctx.fillRect(12, 150, 40, 2);
-    paintAO(0, 128, 64, 64);
-    
-    // 17: Bed Top Foot
-    ctx.fillStyle = '#cc2222';
-    ctx.fillRect(64, 128, 64, 64);
-    ctx.fillStyle = '#aa1111'; // quilt folds
-    ctx.fillRect(64, 144, 64, 4);
-    ctx.fillRect(64, 168, 64, 4);
-    paintAO(64, 128, 64, 64);
-
-    // 18: Bed Side
-    ctx.fillStyle = '#ab7a4e'; // wood frame
-    ctx.fillRect(128, 128, 64, 64);
-    ctx.fillStyle = '#cc2222'; // red quilt hanging down
-    ctx.fillRect(128, 128, 64, 20);
-    ctx.fillStyle = '#eeeeee'; // white pillow side
-    ctx.fillRect(128 + 44, 128, 20, 12);
-    ctx.fillStyle = '#3d2511'; // bed posts
-    ctx.fillRect(128 + 4, 128 + 48, 8, 16);
-    ctx.fillRect(128 + 52, 128 + 48, 8, 16);
-    paintAO(128, 128, 64, 64);
-
-    // 19: Cherry Leaves
-    paintNoise(192, 128, 64, 64, '#ffb7d5', ['#ff8da1', '#ffa4b8', '#ffccd5', '#f8bbd0']);
-    paintAO(192, 128, 64, 64);
-    
-    // 20: Cherry Log Side
-    paintNoise(256, 128, 64, 64, '#4a2711', ['#5c341a', '#30160a', '#3e1c0c', '#6d3f21']);
-    ctx.fillStyle = '#220e05';
-    ctx.fillRect(256 + 8, 128, 4, 64);
-    ctx.fillRect(256 + 24, 128, 6, 64);
-    ctx.fillRect(256 + 44, 128, 4, 64);
-    ctx.fillRect(256 + 56, 128, 4, 64);
-    ctx.fillStyle = '#804020';
-    ctx.fillRect(256 + 12, 128, 2, 64);
-    ctx.fillRect(256 + 30, 128, 2, 64);
-    ctx.fillRect(256 + 48, 128, 2, 64);
-    paintAO(256, 128, 64, 64);
-
-    // 21: Cherry Log Top
-    paintNoise(320, 128, 64, 64, '#ffd1dc', ['#fbc6d3', '#ffa6c9']);
-    ctx.strokeStyle = '#e67399';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(324, 132, 56, 56);
-    ctx.strokeRect(332, 140, 40, 40);
-    ctx.strokeRect(340, 148, 24, 24);
-    ctx.strokeRect(348, 156, 8, 8);
-    ctx.strokeStyle = '#30160a';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(320, 128, 64, 64);
-    paintAO(320, 128, 64, 64);
-
-    const drawFlower = (fx, fy, stemColor, petalColor, centerColor) => {
-      ctx.clearRect(fx, fy, 64, 64);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.fillRect(fx, fy, 64, 64);
-      ctx.fillStyle = stemColor;
-      ctx.fillRect(fx + 30, fy + 24, 4, 40);
-      ctx.fillRect(fx + 24, fy + 36, 6, 4);
-      ctx.fillRect(fx + 34, fy + 44, 6, 4);
-      ctx.fillStyle = petalColor;
-      ctx.fillRect(fx + 22, fy + 16, 20, 12);
-      ctx.fillRect(fx + 26, fy + 8, 12, 28);
-      ctx.fillStyle = centerColor;
-      ctx.fillRect(fx + 30, fy + 16, 4, 4);
-    };
-
-    // 22: Red Flower
-    drawFlower(384, 128, '#2e7d32', '#d32f2f', '#ffeb3b');
-    // 23: Yellow Flower
-    drawFlower(448, 128, '#2e7d32', '#fbc02d', '#f57c00');
-    // 24: Blue Flower
-    drawFlower(0, 192, '#2e7d32', '#1976d2', '#ffeb3b');
-    // 25: Pink Flower
-    drawFlower(64, 192, '#2e7d32', '#ec407a', '#ffeb3b');
-    
-    // 26: Torch
-    ctx.clearRect(128, 192, 64, 64);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.fillRect(128, 192, 64, 64);
-    // Draw wood post
-    ctx.fillStyle = '#8b5a2b';
-    ctx.fillRect(128 + 26, 192 + 22, 12, 32);
-    ctx.fillStyle = '#6d4520'; // shadow post
-    ctx.fillRect(128 + 26, 192 + 38, 12, 6);
-    // Draw charcoal top
-    ctx.fillStyle = '#222222';
-    ctx.fillRect(128 + 24, 192 + 16, 16, 6);
-    // Draw burning flame particles
-    ctx.fillStyle = '#ff7700'; // outer flame
-    ctx.fillRect(128 + 20, 192 + 2, 24, 14);
-    ctx.fillStyle = '#ffcc00'; // inner flame
-    ctx.fillRect(128 + 26, 192 + 6, 12, 8);
-    ctx.fillStyle = '#ffffff'; // core heat
-    ctx.fillRect(128 + 30, 192 + 8, 4, 4);
-
-    // 27: TNT Top & Bottom
-    paintNoise(192, 192, 64, 64, '#d32f2f', ['#b71c1c', '#f44336']);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(192 + 16, 192 + 16, 32, 32);
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(192 + 28, 192 + 28, 8, 8);
-    paintAO(192, 192, 64, 64);
-
-    // 28: TNT Side
-    paintNoise(256, 192, 64, 64, '#d32f2f', ['#b71c1c', '#f44336']);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(256, 192 + 20, 64, 24);
-    ctx.fillStyle = '#000000';
-    ctx.font = 'bold 16px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('TNT', 256 + 32, 192 + 38);
-    paintAO(256, 192, 64, 64);
-
-    // 29: Copper Wire (Realistic Electrical Conductor & Insulation)
-    ctx.clearRect(320, 192, 64, 64);
-    // Dark rubberized base insulation
-    ctx.fillStyle = '#1c1917';
-    ctx.fillRect(320 + 20, 192, 24, 64);
-    ctx.fillRect(320, 192 + 20, 64, 24);
-    // Conductive copper core with metallic sheen
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(320 + 24, 192, 16, 64);
-    ctx.fillRect(320, 192 + 24, 64, 16);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(320 + 26, 192, 12, 64);
-    ctx.fillRect(320, 192 + 26, 64, 12);
-    // Bright copper highlight reflection
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(320 + 28, 192, 4, 64);
-    ctx.fillRect(320, 192 + 28, 64, 4);
-    // Central junction terminal knot
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(320 + 22, 192 + 22, 20, 20);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(320 + 26, 192 + 26, 12, 12);
-
-    // 30: Lever (Beveled Cobblestone Base & Polished Handle)
-    ctx.clearRect(384, 192, 64, 64);
-    // Base mount
-    paintNoise(384 + 12, 192 + 36, 40, 24, '#475569', ['#334155', '#64748b']);
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(384 + 12, 192 + 36, 40, 24);
-    // Steel hinge bracket
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(384 + 26, 192 + 32, 12, 12);
-    // Handle shaft
-    ctx.fillStyle = '#8b5a2b';
-    ctx.fillRect(384 + 28, 192 + 10, 8, 24);
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(384 + 30, 192 + 10, 4, 24);
-    // Handle knob
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(384 + 24, 192 + 2, 16, 10);
-    ctx.fillStyle = '#ffedd5';
-    ctx.fillRect(384 + 28, 192 + 4, 8, 4);
-
-    // 31: Push Button (Tactile Wall / Floor Mount Button)
-    ctx.clearRect(448, 192, 64, 64);
-    // Mounting base plate
-    paintNoise(448 + 10, 192 + 14, 44, 36, '#334155', ['#1e293b', '#475569']);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(448 + 10, 192 + 14, 44, 36);
-    // Raised push cap
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(448 + 16, 192 + 20, 32, 24);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(448 + 18, 192 + 22, 28, 4);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(448 + 18, 192 + 38, 28, 4);
-
-    // Row 4
-    // 32: Snow Grass Top
-    paintNoise(0, 256, 64, 64, '#f0f8ff', ['#e6f2ff', '#ffffff', '#d9ecff', '#f5fafd']);
-    paintAO(0, 256, 64, 64);
-
-    // 33: Snow Grass Side
-    paintNoise(64, 256, 64, 64, '#866043', ['#573d26', '#a0734f', '#6d4c33']);
-    ctx.fillStyle = '#f0f8ff'; // Snow top layer
-    ctx.fillRect(64, 256, 64, 18);
-    for (let dx = 64; dx < 128; dx += 8) {
-      const h = 18 + Math.floor(Math.random() * 3) * 4;
-      ctx.fillRect(dx, 256, 8, h);
-    }
-    paintAO(64, 256, 64, 64);
-
-    // 34: Pure Snow Block
-    paintNoise(128, 256, 64, 64, '#f0f8ff', ['#e0f0fe', '#ffffff', '#cce6ff']);
-    paintAO(128, 256, 64, 64);
-
-    // 35: Ice Block
-    paintNoise(192, 256, 64, 64, '#7bbbf3', ['#60a9e8', '#99cef8', '#549fdf']);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.fillRect(192 + 10, 256 + 10, 20, 4);
-    ctx.fillRect(192 + 40, 256 + 32, 14, 4);
-    paintAO(192, 256, 64, 64);
-
-    // 36: Pine Wood Side
-    paintNoise(256, 256, 64, 64, '#3b2f27', ['#261e18', '#4f4035', '#2f251e']);
-    ctx.fillStyle = '#1a130f';
-    ctx.fillRect(256 + 10, 256, 4, 64);
-    ctx.fillRect(256 + 28, 256, 6, 64);
-    ctx.fillRect(256 + 48, 256, 4, 64);
-    paintAO(256, 256, 64, 64);
-
-    // 37: Pine Wood Top
-    paintNoise(320, 256, 64, 64, '#8a6e53', ['#705841', '#9e8063']);
-    ctx.strokeStyle = '#3b2f27';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(324, 260, 56, 56);
-    ctx.strokeRect(336, 272, 32, 32);
-    paintAO(320, 256, 64, 64);
-
-    // 38: Pine Leaves
-    paintNoise(384, 256, 64, 64, '#1b3b22', ['#112916', '#285231', '#0d2112']);
-    ctx.fillStyle = '#ffffff'; // snow spots on pine needles
-    ctx.fillRect(384 + 12, 256 + 8, 8, 4);
-    ctx.fillRect(384 + 36, 256 + 24, 10, 4);
-    ctx.fillRect(384 + 20, 256 + 44, 12, 4);
-    paintAO(384, 256, 64, 64);
-
-    // 39: Jungle Wood Side
-    paintNoise(448, 256, 64, 64, '#6b472b', ['#4a2e19', '#8a5c37', '#57371f']);
-    ctx.fillStyle = '#301c0e';
-    ctx.fillRect(448 + 12, 256, 4, 64);
-    ctx.fillRect(448 + 36, 256, 4, 64);
-    paintAO(448, 256, 64, 64);
-
-    // Row 5
-    // 40: Jungle Wood Top
-    paintNoise(0, 320, 64, 64, '#a3754e', ['#8c603b', '#ba875c']);
-    ctx.strokeStyle = '#4a2e19';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(4, 324, 56, 56);
-    ctx.strokeRect(16, 336, 32, 32);
-    paintAO(0, 320, 64, 64);
-
-    // 41: Jungle Leaves
-    paintNoise(64, 320, 64, 64, '#2e8b57', ['#1f663e', '#3cb371', '#174d2e', '#48d1cc']);
-    // Tropical flower highlights
-    ctx.fillStyle = '#ff69b4';
-    ctx.fillRect(64 + 16, 320 + 20, 4, 4);
-    ctx.fillRect(64 + 44, 320 + 40, 4, 4);
-    paintAO(64, 320, 64, 64);
-
-    // 42: Mossy Cobblestone
-    paintNoise(128, 320, 64, 64, '#757575', ['#454545', '#919191', '#545454']);
-    ctx.fillStyle = '#2d862d'; // Green moss layer
-    ctx.fillRect(128 + 4, 320 + 4, 16, 12);
-    ctx.fillRect(128 + 32, 320 + 18, 20, 14);
-    ctx.fillRect(128 + 10, 320 + 40, 24, 16);
-    paintAO(128, 320, 64, 64);
-
-    // 43: Glowing Block (OFF)
-    paintNoise(192, 320, 64, 64, '#0f766e', ['#115e59', '#134e4a', '#0d9488']);
-    ctx.strokeStyle = '#042f2e';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(192, 320, 64, 64);
-    paintAO(192, 320, 64, 64);
-
-    // 44: Glowing Block (ON) (Screenshot 2: Aquamarine frame + radiant cyan/white luminescence)
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(256, 320, 64, 64);
-    paintNoise(256 + 6, 320 + 6, 52, 52, '#f0fdfa', ['#ffffff', '#ccfbf1', '#e6fffa', '#99f6e4']);
-    // Aquamarine outer framing
-    ctx.strokeStyle = '#0d9488';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(256 + 3, 320 + 3, 58, 58);
-    ctx.strokeStyle = '#2dd4bf';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(256 + 6, 320 + 6, 52, 52);
-    // Inner corner highlights
-    ctx.fillStyle = '#5eead4';
-    ctx.fillRect(256 + 6, 320 + 6, 6, 6);
-    ctx.fillRect(256 + 52, 320 + 6, 6, 6);
-    ctx.fillRect(256 + 6, 320 + 52, 6, 6);
-    ctx.fillRect(256 + 52, 320 + 52, 6, 6);
-
-    // 45: Lantern Metal Frame & Cap (Screenshot 1: Slate Charcoal Metal)
-    paintNoise(320, 320, 64, 64, '#334155', ['#1e293b', '#475569', '#0f172a', '#64748b']);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(320 + 2, 320 + 2, 60, 60);
-    // Rivets
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(320 + 6, 320 + 6, 4, 4);
-    ctx.fillRect(320 + 54, 320 + 6, 4, 4);
-    ctx.fillRect(320 + 6, 320 + 54, 4, 4);
-    ctx.fillRect(320 + 54, 320 + 54, 4, 4);
-    paintAO(320, 320, 64, 64);
-
-    // 46: Lantern Glass Core (OFF)
-    paintNoise(384, 320, 64, 64, '#292524', ['#1c1917', '#44403c', '#0c0a09']);
-    ctx.fillStyle = '#78716c';
-    ctx.fillRect(384 + 28, 320 + 20, 8, 24);
-
-    // 47: Lantern Glass Core (ON) (Screenshot 1: Radiant Whitish-Amber Flame)
-    ctx.fillStyle = '#ea580c';
-    ctx.fillRect(448, 320, 64, 64);
-    // Outer flame glow
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(448 + 8, 320 + 8, 48, 48);
-    // Mid warm amber glow
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(448 + 14, 320 + 14, 36, 36);
-    // Stepped pixel fire pattern from Screenshot 1
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(448 + 20, 320 + 26, 12, 16);
-    ctx.fillRect(448 + 32, 320 + 18, 12, 20);
-    // White-hot core
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(448 + 24, 320 + 22, 16, 16);
+    // Apply any active custom block overrides onto canvas
+    this.paintAllCustomOverrides(canvas);
 
     this.textureAtlas = new THREE.CanvasTexture(canvas);
     this.textureAtlas.magFilter = THREE.NearestFilter;
     this.textureAtlas.minFilter = THREE.NearestFilter;
 
-    // Solid Materials (opaque blocks)
+    // Solid Materials (opaque blocks with baked vertex Ambient Occlusion!)
     this.material = new THREE.MeshLambertMaterial({
       map: this.textureAtlas,
-      side: THREE.FrontSide
+      side: THREE.FrontSide,
+      vertexColors: true
     });
 
-    // Transparent materials (glass, leaves)
+    // Transparent materials (glass, slime block, lanterns - NO wind sway)
     this.transparentMaterial = new THREE.MeshLambertMaterial({
+      map: this.textureAtlas,
+      side: THREE.DoubleSide,
+      transparent: true,
+      alphaTest: 0.1
+    });
+    this.transparentMaterial.customProgramCacheKey = () => 'vivefall_transparent_stationary';
+    this.transparentMaterial.onBeforeCompile = (shader) => {};
+
+    // Foliage Materials (leaves, flowers) - reacts to wind sway shader
+    this.foliageMaterial = new THREE.MeshLambertMaterial({
       map: this.textureAtlas,
       side: THREE.DoubleSide,
       transparent: true,
@@ -694,11 +172,178 @@ export class World {
       map: this.textureAtlas,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.65,
       roughness: 0.15,
       metalness: 0.1,
       color: 0x3d70e0
     });
+  }
+
+  // Live Texture Pack switcher - instantaneously updates the entire world without reloading or mesh rebuilding
+  setTexturePack(packName = 'default') {
+    this.currentTexturePack = packName;
+    const canvas = generateTextureAtlasCanvas(packName);
+    this.paintAllCustomOverrides(canvas);
+
+    if (!this.textureAtlas) {
+      this.createTextureAtlas();
+    } else {
+      this.textureAtlas.image = canvas;
+      this.textureAtlas.needsUpdate = true;
+    }
+  }
+
+  // Paint all saved custom block overrides onto a target canvas
+  paintAllCustomOverrides(canvas) {
+    if (!this.customBlockOverrides) return;
+    const ctx = canvas.getContext('2d');
+    for (const [tileIndexStr, dataUrl] of Object.entries(this.customBlockOverrides)) {
+      const tileIndex = parseInt(tileIndexStr, 10);
+      if (isNaN(tileIndex)) continue;
+      const col = tileIndex % 8;
+      const row = Math.floor(tileIndex / 8);
+
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(col * 64, row * 64, 64, 64);
+        ctx.drawImage(img, col * 64, row * 64, 64, 64);
+        if (this.textureAtlas) this.textureAtlas.needsUpdate = true;
+      };
+      img.src = dataUrl;
+    }
+  }
+
+  // Overrides a single block texture on the live atlas (tileIndex 0..47)
+  applyCustomBlockOverride(tileIndex, dataUrl) {
+    if (typeof tileIndex !== 'number' || tileIndex < 0 || tileIndex > 63) return;
+    this.customBlockOverrides[tileIndex] = dataUrl;
+
+    if (!this.textureAtlas || !this.textureAtlas.image) return;
+    const canvas = this.textureAtlas.image;
+    const ctx = canvas.getContext('2d');
+    const col = tileIndex % 8;
+    const row = Math.floor(tileIndex / 8);
+
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(col * 64, row * 64, 64, 64);
+      ctx.drawImage(img, col * 64, row * 64, 64, 64);
+      this.textureAtlas.needsUpdate = true;
+    };
+    img.src = dataUrl;
+  }
+
+  // Bulk applies an entire dictionary of overrides: { tileIndex: dataUrl }
+  applyCustomBlockOverrides(overridesDict) {
+    if (!overridesDict || typeof overridesDict !== 'object') return;
+    for (const [tileIndexStr, dataUrl] of Object.entries(overridesDict)) {
+      const tileIndex = parseInt(tileIndexStr, 10);
+      if (!isNaN(tileIndex) && dataUrl) {
+        this.applyCustomBlockOverride(tileIndex, dataUrl);
+      }
+    }
+  }
+
+  // Clears all custom texture overrides and resets to active pack
+  resetCustomBlockOverrides() {
+    this.customBlockOverrides = {};
+    this.setTexturePack(this.currentTexturePack);
+  }
+
+  // Live Voxel Shape switcher ('boxy' | 'beveled' | 'circular' | 'mesh')
+  setVoxelShape(shape) {
+    if (!['boxy', 'beveled', 'circular', 'mesh'].includes(shape)) return;
+    this.voxelShape = shape;
+    this.rebuildAllMeshes();
+  }
+
+  // Evaluates continuous watertight 3D position for any integer grid point (gx, gy, gz)
+  getCornerPosition(gx, gy, gz, isWater = false) {
+    if (isWater || !this.voxelShape || this.voxelShape === 'boxy' || this.voxelShape === 'beveled') {
+      return [gx, gy, gz];
+    }
+
+    if (this.voxelShape === 'circular') {
+      // Sample 8 surrounding voxel cells around grid vertex (gx, gy, gz)
+      let solidCount = 0;
+      let sumX = 0, sumY = 0, sumZ = 0;
+
+      for (let bx = gx - 1; bx <= gx; bx++) {
+        for (let by = gy - 1; by <= gy; by++) {
+          for (let bz = gz - 1; bz <= gz; bz++) {
+            const b = this.getBlock(bx, by, bz);
+            if (BLOCK_DEFS[b]?.solid) {
+              solidCount++;
+              sumX += bx + 0.5;
+              sumY += by + 0.5;
+              sumZ += bz + 0.5;
+            }
+          }
+        }
+      }
+
+      // If corner is exterior convex edge (1 to 3 solid neighbors), round towards solid mass
+      if (solidCount >= 1 && solidCount <= 3) {
+        const avgX = sumX / solidCount;
+        const avgY = sumY / solidCount;
+        const avgZ = sumZ / solidCount;
+        const dx = avgX - gx;
+        const dy = avgY - gy;
+        const dz = avgZ - gz;
+        const dist = Math.hypot(dx, dy, dz) || 1;
+        const pull = 0.22;
+        return [
+          gx + (dx / dist) * pull,
+          gy + (dy / dist) * pull,
+          gz + (dz / dist) * pull
+        ];
+      }
+      return [gx, gy, gz];
+    }
+
+    if (this.voxelShape === 'mesh') {
+      // Deterministic continuous low-poly mesh displacement
+      const s = Math.sin(gx * 12.9898 + gy * 78.233 + gz * 45.164);
+      const h = Math.abs((s * 43758.5453) % 1);
+      const s2 = Math.sin(gx * 39.349 + gy * 11.753 + gz * 83.192);
+      const h2 = Math.abs((s2 * 23421.631) % 1);
+
+      return [
+        gx + (h - 0.5) * 0.16,
+        gy + (h2 - 0.5) * 0.14,
+        gz + ((h + h2) * 0.5 - 0.5) * 0.16
+      ];
+    }
+
+    return [gx, gy, gz];
+  }
+
+  // Toggle wireframe polygon mesh overlay
+  setWireframeMode(enabled) {
+    this.wireframeMode = !!enabled;
+    if (this.material) this.material.wireframe = this.wireframeMode;
+    if (this.transparentMaterial) this.transparentMaterial.wireframe = this.wireframeMode;
+    if (this.foliageMaterial) this.foliageMaterial.wireframe = this.wireframeMode;
+    if (this.waterMaterial) this.waterMaterial.wireframe = this.wireframeMode;
+  }
+
+  // Reset to default classic Minecraft boxy voxels
+  resetVoxelShape() {
+    this.voxelShape = 'boxy';
+    this.wireframeMode = false;
+    if (this.material) this.material.wireframe = false;
+    if (this.transparentMaterial) this.transparentMaterial.wireframe = false;
+    if (this.foliageMaterial) this.foliageMaterial.wireframe = false;
+    if (this.waterMaterial) this.waterMaterial.wireframe = false;
+    this.rebuildAllMeshes();
+  }
+
+  // Rebuilds all currently loaded chunk meshes with the active shape
+  rebuildAllMeshes() {
+    for (const chunkKey of this.chunks.keys()) {
+      const [cx, cz] = chunkKey.split(',').map(Number);
+      this.generateChunkMesh(cx, cz);
+    }
   }
 
   // Get block ID at world coordinates
@@ -734,27 +379,39 @@ export class World {
     const oldBlock = chunk[index];
     chunk[index] = blockId;
 
-    // Update loaded torches cache
-    if (blockId === BLOCK.TORCH) {
+    // Helper to register dynamic light sources (torches, lit lanterns, lit glow blocks)
+    const isLightBlock = (id) => id === BLOCK.TORCH || id === BLOCK.LANTERN_ON || id === BLOCK.GLOW_BLOCK_ON;
+    const getLightType = (id) => id === BLOCK.GLOW_BLOCK_ON ? 'glow' : (id === BLOCK.LANTERN_ON ? 'lantern' : 'torch');
+
+    if (isLightBlock(blockId)) {
       if (!this.loadedTorches.has(chunkKey)) {
         this.loadedTorches.set(chunkKey, []);
       }
       const list = this.loadedTorches.get(chunkKey);
-      if (!list.some(t => t.x === x && t.y === y && t.z === z)) {
-        list.push({ x, y, z });
+      const existing = list.find(t => t.x === x && t.y === y && t.z === z);
+      if (existing) {
+        existing.type = getLightType(blockId);
+      } else {
+        list.push({ x, y, z, type: getLightType(blockId) });
       }
-    } else if (oldBlock === BLOCK.TORCH) {
+    } else if (isLightBlock(oldBlock)) {
       const list = this.loadedTorches.get(chunkKey);
       if (list) {
         const idx = list.findIndex(t => t.x === x && t.y === y && t.z === z);
-        if (idx !== -1) {
-          list.splice(idx, 1);
-        }
+        if (idx !== -1) list.splice(idx, 1);
       }
     }
 
-    // Track block modification
-    this.modifications[`${x},${y},${z}`] = blockId;
+    // Track block modification & keep O(1) chunk index updated
+    const modKey = `${x},${y},${z}`;
+    this.modifications[modKey] = blockId;
+    if (!this.modsByChunk.has(chunkKey)) {
+      this.modsByChunk.set(chunkKey, []);
+    }
+    const cMods = this.modsByChunk.get(chunkKey);
+    if (!cMods.some(m => m.key === modKey)) {
+      cMods.push({ x, y, z, key: modKey });
+    }
 
     // Multiplayer delta sync hook
     if (this.engine && this.engine.multiplayer && !this._isApplyingRemoteDelta) {
@@ -801,6 +458,38 @@ export class World {
         this.flowingWater.push({ x, y, z });
       }
     }
+  }
+
+  // Get the highest solid or opaque block Y at world coordinates (x, z)
+  // Essential for stopping rain/snow from penetrating roofs, ceilings and overhangs
+  getHighestBlockY(x, z, startY = 63) {
+    const bx = Math.floor(x);
+    const bz = Math.floor(z);
+    const cx = Math.floor(bx / this.chunkSize);
+    const cz = Math.floor(bz / this.chunkSize);
+    const chunk = this.chunks.get(`${cx},${cz}`);
+    
+    if (chunk) {
+      const lx = ((bx % this.chunkSize) + this.chunkSize) % this.chunkSize;
+      const lz = ((bz % this.chunkSize) + this.chunkSize) % this.chunkSize;
+      const colBase = (lx * this.chunkSize + lz) * this.chunkHeight;
+      const maxY = Math.min(this.chunkHeight - 1, Math.floor(startY));
+      
+      for (let y = maxY; y >= 0; y--) {
+        const bid = chunk[colBase + y];
+        if (bid !== BLOCK.AIR && bid !== BLOCK.WATER) {
+          const def = BLOCK_DEFS[bid];
+          // Any solid block, glass, leaves, or ceiling acts as a roof that blocks rain
+          if (def?.solid || bid === BLOCK.GLASS || bid === BLOCK.LEAVES || 
+              bid === BLOCK.CHERRY_LEAVES || bid === BLOCK.PINE_LEAVES || bid === BLOCK.JUNGLE_LEAVES) {
+            return y + 1; // Top surface of this blocking block
+          }
+        }
+      }
+    }
+    
+    // Fallback to terrain baseline height
+    return this.getTerrainHeight(bx, bz);
   }
 
   // Get terrain height for spawning
@@ -948,6 +637,20 @@ export class World {
   }
 
   // Generate blocks in a chunk
+  rebuildModsIndex() {
+    this.modsByChunk.clear();
+    if (!this.modifications) return;
+    for (const key of Object.keys(this.modifications)) {
+      const parts = key.split(',');
+      const x = Number(parts[0]), y = Number(parts[1]), z = Number(parts[2]);
+      const ccx = Math.floor(x / this.chunkSize);
+      const ccz = Math.floor(z / this.chunkSize);
+      const cKey = `${ccx},${ccz}`;
+      if (!this.modsByChunk.has(cKey)) this.modsByChunk.set(cKey, []);
+      this.modsByChunk.get(cKey).push({ x, y, z, key });
+    }
+  }
+
   generateChunkData(cx, cz) {
     const chunkKey = `${cx},${cz}`;
     
@@ -962,20 +665,19 @@ export class World {
       }
     }
 
-    // Apply player block modifications for this chunk!
+    // Apply player block modifications for this chunk in O(1) lookup!
     const chunk = this.chunks.get(chunkKey);
-    if (chunk) {
-      for (const [posKey, blockId] of Object.entries(this.modifications)) {
-        const [x, y, z] = posKey.split(',').map(Number);
-        const ccx = Math.floor(x / this.chunkSize);
-        const ccz = Math.floor(z / this.chunkSize);
-        if (ccx === cx && ccz === cz) {
-          const lx = ((x % this.chunkSize) + this.chunkSize) % this.chunkSize;
-          const lz = ((z % this.chunkSize) + this.chunkSize) % this.chunkSize;
-          if (y >= 0 && y < this.chunkHeight) {
-            const index = (lx * this.chunkSize + lz) * this.chunkHeight + y;
-            chunk[index] = blockId;
-          }
+    const cMods = this.modsByChunk.get(chunkKey);
+    if (chunk && cMods && cMods.length > 0) {
+      for (let i = 0; i < cMods.length; i++) {
+        const m = cMods[i];
+        const blockId = this.modifications[m.key];
+        if (blockId === undefined) continue;
+        const lx = ((m.x % this.chunkSize) + this.chunkSize) % this.chunkSize;
+        const lz = ((m.z % this.chunkSize) + this.chunkSize) % this.chunkSize;
+        if (m.y >= 0 && m.y < this.chunkHeight) {
+          const index = (lx * this.chunkSize + lz) * this.chunkHeight + m.y;
+          chunk[index] = blockId;
         }
       }
     }
@@ -999,11 +701,53 @@ export class World {
       this.chunkMeshes.delete(chunkKey);
     }
 
-    // Lists to accumulate solid and transparent geometry separately
-    // We will generate TWO geometries: one for Solid blocks and one for Opaque/Transparent/Water
-    const solidData = { positions: [], normals: [], uvs: [] };
+    // Lists to accumulate solid (with baked AO vertex colors!), transparent, foliage, and water geometry separately
+    const solidData = { positions: [], normals: [], uvs: [], colors: [] };
     const transData = { positions: [], normals: [], uvs: [] };
+    const foliageData = { positions: [], normals: [], uvs: [] };
     const waterData = { positions: [], normals: [], uvs: [] };
+
+    // Helper: returns true if voxel at (x,y,z) casts ambient occlusion shadows
+    const isOccluder = (ox, oy, oz) => {
+      const ob = this.getBlock(ox, oy, oz);
+      if (ob === BLOCK.AIR || ob === BLOCK.WATER) return false;
+      const od = BLOCK_DEFS[ob];
+      return !!(od && od.solid && !od.transparent && !od.isCustomMesh);
+    };
+
+    // Classic Minecraft-style vertex ambient occlusion (0.58 deep corner -> 1.0 open sky)
+    const vertexAO = (side1, side2, corner) => {
+      if (side1 && side2) return 0.56;
+      const occ = (side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0);
+      return [1.0, 0.84, 0.70, 0.56][occ];
+    };
+
+    const computeCornerAO = (bx, by, bz, norm, vx, vy, vz) => {
+      // Tangent axes orthogonal to face normal
+      const sx = vx === 0 ? -1 : 1;
+      const sy = vy === 0 ? -1 : 1;
+      const sz = vz === 0 ? -1 : 1;
+      const nx = bx + norm[0];
+      const ny = by + norm[1];
+      const nz = bz + norm[2];
+
+      if (norm[1] !== 0) {
+        const s1 = isOccluder(nx + sx, ny, nz);
+        const s2 = isOccluder(nx, ny, nz + sz);
+        const c = isOccluder(nx + sx, ny, nz + sz);
+        return vertexAO(s1, s2, c);
+      } else if (norm[0] !== 0) {
+        const s1 = isOccluder(nx, ny + sy, nz);
+        const s2 = isOccluder(nx, ny, nz + sz);
+        const c = isOccluder(nx, ny + sy, nz + sz);
+        return vertexAO(s1, s2, c);
+      } else {
+        const s1 = isOccluder(nx + sx, ny, nz);
+        const s2 = isOccluder(nx, ny + sy, nz);
+        const c = isOccluder(nx + sx, ny + sy, nz);
+        return vertexAO(s1, s2, c);
+      }
+    };
 
     // Offsets for 6 faces
     const faces = [
@@ -1032,7 +776,7 @@ export class World {
 
           const isFlower = blockId === BLOCK.FLOWER_RED || blockId === BLOCK.FLOWER_YELLOW || blockId === BLOCK.FLOWER_BLUE || blockId === BLOCK.FLOWER_PINK;
           if (isFlower) {
-            const list = transData;
+            const list = foliageData;
             let tileIndex = def.top;
             const tileCol = tileIndex % 8;
             const tileRow = Math.floor(tileIndex / 8);
@@ -1080,7 +824,7 @@ export class World {
 
           const isTorch = blockId === BLOCK.TORCH;
           if (isTorch) {
-            chunkTorches.push({ x: wx, y: y, z: wz });
+            chunkTorches.push({ x: wx, y: y, z: wz, type: 'torch' });
             const list = transData;
             
             // --- Part 1: Wooden Stick ---
@@ -1200,6 +944,11 @@ export class World {
               list.positions.push(...v[2], ...v[1], ...v[3]);
               for (let k = 0; k < 6; k++) list.normals.push(...face.norm);
               list.uvs.push(u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1);
+              if (list.colors) {
+                // Subtle directional furniture shading (bright top, softer underside)
+                const shade = face.norm[1] > 0 ? 1.0 : (face.norm[1] < 0 ? 0.72 : 0.90);
+                for (let k = 0; k < 6; k++) list.colors.push(shade, shade, shade);
+              }
             }
           };
 
@@ -1276,6 +1025,7 @@ export class World {
           // --- 4. Custom 3D Model: Medieval Slate Metal Lantern with Stepped Cap & Fire Core (Screenshot 1) ---
           const isLantern = blockId === BLOCK.LANTERN || blockId === BLOCK.LANTERN_ON;
           if (isLantern) {
+            if (blockId === BLOCK.LANTERN_ON) chunkTorches.push({ x: wx, y: y, z: wz, type: 'lantern' });
             const list = transData;
             const isLit = blockId === BLOCK.LANTERN_ON;
             const coreTile = isLit ? 47 : 46;
@@ -1305,6 +1055,88 @@ export class World {
             continue;
           }
 
+          // --- 5. Custom 3D Model: Elegant Wooden Dining Chair (Solid, completely stationary) ---
+          if (blockId === BLOCK.CHAIR) {
+            const list = solidData;
+            const chairTile = 50;
+
+            // 4 Legs
+            addBox(list, wx + 0.14, y, wz + 0.14, wx + 0.24, y + 0.44, wz + 0.24, chairTile);
+            addBox(list, wx + 0.76, y, wz + 0.14, wx + 0.86, y + 0.44, wz + 0.24, chairTile);
+            addBox(list, wx + 0.14, y, wz + 0.76, wx + 0.24, y + 0.44, wz + 0.86, chairTile);
+            addBox(list, wx + 0.76, y, wz + 0.76, wx + 0.86, y + 0.44, wz + 0.86, chairTile);
+
+            // Seat Cushion / Slab
+            addBox(list, wx + 0.10, y + 0.44, wz + 0.10, wx + 0.90, y + 0.54, wz + 0.90, chairTile);
+
+            // Backrest Vertical Posts
+            addBox(list, wx + 0.14, y + 0.54, wz + 0.14, wx + 0.24, y + 1.00, wz + 0.22, chairTile);
+            addBox(list, wx + 0.76, y + 0.54, wz + 0.14, wx + 0.86, y + 1.00, wz + 0.22, chairTile);
+
+            // Backrest Ergonomic Crossbar Slat
+            addBox(list, wx + 0.22, y + 0.76, wz + 0.15, wx + 0.78, y + 0.96, wz + 0.21, chairTile);
+            continue;
+          }
+
+          // --- 6. Custom 3D Model: Polished Dining Table (Solid, completely stationary) ---
+          if (blockId === BLOCK.TABLE) {
+            const list = solidData;
+            const tableTile = 51;
+
+            // 4 Sturdy Corner Legs
+            addBox(list, wx + 0.08, y, wz + 0.08, wx + 0.20, y + 0.84, wz + 0.20, tableTile);
+            addBox(list, wx + 0.80, y, wz + 0.08, wx + 0.92, y + 0.84, wz + 0.20, tableTile);
+            addBox(list, wx + 0.08, y, wz + 0.80, wx + 0.20, y + 0.84, wz + 0.92, tableTile);
+            addBox(list, wx + 0.80, y, wz + 0.80, wx + 0.92, y + 0.84, wz + 0.92, tableTile);
+
+            // Broad Smooth Tabletop Surface
+            addBox(list, wx, y + 0.84, wz, wx + 1.0, y + 0.98, wz + 1.0, tableTile);
+            continue;
+          }
+
+          // --- 7. Slime Block Inner Jelly Core ---
+          if (blockId === BLOCK.SLIME_BLOCK) {
+            // Render inner darker green bouncy core cube inside translucent shell
+            addBox(transData, wx + 0.22, y + 0.22, wz + 0.22, wx + 0.78, y + 0.78, wz + 0.78, 49);
+          }
+
+          // Register lit Glow Blocks for dynamic cyan point lighting
+          if (blockId === BLOCK.GLOW_BLOCK_ON) {
+            chunkTorches.push({ x: wx, y: y, z: wz, type: 'glow' });
+          }
+
+          // --- 8. Custom 3D Model: Park / Garden Bench (Solid, completely stationary) ---
+          if (blockId === BLOCK.BENCH) {
+            const list = solidData;
+            const woodTile = 50;
+            const ironTile = 45; // Dark slate / iron metal frame
+
+            // 4 Dark Metal Corner Legs
+            addBox(list, wx + 0.08, y, wz + 0.16, wx + 0.18, y + 0.44, wz + 0.26, ironTile);
+            addBox(list, wx + 0.82, y, wz + 0.16, wx + 0.92, y + 0.44, wz + 0.26, ironTile);
+            addBox(list, wx + 0.08, y, wz + 0.74, wx + 0.18, y + 0.44, wz + 0.84, ironTile);
+            addBox(list, wx + 0.82, y, wz + 0.74, wx + 0.92, y + 0.44, wz + 0.84, ironTile);
+
+            // Wide Wooden Slatted Seat (Spans the bench for 2+ persons)
+            addBox(list, wx + 0.04, y + 0.44, wz + 0.18, wx + 0.96, y + 0.52, wz + 0.38, woodTile);
+            addBox(list, wx + 0.04, y + 0.44, wz + 0.42, wx + 0.96, y + 0.52, wz + 0.62, woodTile);
+            addBox(list, wx + 0.04, y + 0.44, wz + 0.66, wx + 0.96, y + 0.52, wz + 0.84, woodTile);
+
+            // Backrest Vertical Support Posts
+            addBox(list, wx + 0.08, y + 0.52, wz + 0.16, wx + 0.18, y + 0.96, wz + 0.24, ironTile);
+            addBox(list, wx + 0.82, y + 0.52, wz + 0.16, wx + 0.92, y + 0.96, wz + 0.24, ironTile);
+            addBox(list, wx + 0.45, y + 0.52, wz + 0.16, wx + 0.55, y + 0.96, wz + 0.24, ironTile);
+
+            // Backrest Horizontal Wood Slats
+            addBox(list, wx + 0.02, y + 0.58, wz + 0.17, wx + 0.98, y + 0.72, wz + 0.23, woodTile);
+            addBox(list, wx + 0.02, y + 0.78, wz + 0.17, wx + 0.98, y + 0.92, wz + 0.23, woodTile);
+
+            // Left & Right Armrests
+            addBox(list, wx + 0.06, y + 0.52, wz + 0.24, wx + 0.14, y + 0.66, wz + 0.80, woodTile);
+            addBox(list, wx + 0.86, y + 0.52, wz + 0.24, wx + 0.94, y + 0.66, wz + 0.80, woodTile);
+            continue;
+          }
+
           // Check all 6 faces
           for (let f = 0; f < faces.length; f++) {
             const face = faces[f];
@@ -1320,10 +1152,10 @@ export class World {
             let shouldRender = false;
             if (neighborId === BLOCK.AIR) {
               shouldRender = true;
-            } else if (neighborDef.transparent) {
+            } else if (neighborDef.transparent || neighborDef.isCustomMesh) {
               if (isLiquid && neighborId === BLOCK.WATER) {
                 shouldRender = false; // Skip water adjacent to water
-              } else if (blockId === neighborId) {
+              } else if (blockId === neighborId && !neighborDef.isCustomMesh) {
                 shouldRender = false; // Skip adjacent identical transparent blocks (e.g. interior glass walls)
               } else {
                 shouldRender = true;
@@ -1334,48 +1166,176 @@ export class World {
               // Pick target buffer list
               let list = solidData;
               if (isLiquid) list = waterData;
+              else if (blockId === BLOCK.LEAVES || blockId === BLOCK.CHERRY_LEAVES || blockId === BLOCK.PINE_LEAVES || blockId === BLOCK.JUNGLE_LEAVES) list = foliageData;
               else if (isTransparent) list = transData;
 
               // Append vertex positions
               const v = face.verts;
               // Map corners to world coordinates
-              const c0 = [wx + v[0][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[0][1], wz + v[0][2]]; // depress water level slightly for cool look
-              const c1 = [wx + v[1][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[1][1], wz + v[1][2]];
-              const c2 = [wx + v[2][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[2][1], wz + v[2][2]];
-              const c3 = [wx + v[3][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[3][1], wz + v[3][2]];
+              const g0 = [wx + v[0][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[0][1], wz + v[0][2]];
+              const g1 = [wx + v[1][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[1][1], wz + v[1][2]];
+              const g2 = [wx + v[2][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[2][1], wz + v[2][2]];
+              const g3 = [wx + v[3][0], ny === y + 1 && isLiquid ? y + 0.88 : y + v[3][1], wz + v[3][2]];
 
-              // Triangle 1: c0, c1, c2
-              list.positions.push(...c0, ...c1, ...c2);
-              // Triangle 2: c2, c1, c3
-              list.positions.push(...c2, ...c1, ...c3);
-
-              // Append normals (6 normals per face block)
-              for (let i = 0; i < 6; i++) {
-                list.normals.push(...face.norm);
-              }
-
-              // Determine UVs in Texture Atlas (4x4 tiles grid)
+              // Determine UVs in Texture Atlas
               let tileIndex = def[face.uvRow] !== undefined ? def[face.uvRow] : def.top;
-              
               const tileCol = tileIndex % 8;
               const tileRow = Math.floor(tileIndex / 8);
-              
-              // normalized UV coordinates for this tile
               const u0 = tileCol / 8 + 0.0005;
               const u1 = (tileCol + 1) / 8 - 0.0005;
-              const v0 = (7 - tileRow) / 8 + 0.0005; // flip Y
+              const v0 = (7 - tileRow) / 8 + 0.0005;
               const v1 = (8 - tileRow) / 8 - 0.0005;
 
-              // UV map matching face corner structures
-              list.uvs.push(
-                u0, v0,
-                u1, v0,
-                u0, v1,
-                
-                u0, v1,
-                u1, v0,
-                u1, v1
-              );
+              if (this.voxelShape === 'beveled' && !isLiquid && !def.isCustomMesh) {
+                // Beveled 3D Relief Mesh with NO GAPS:
+                // Outer corners g0..g3 stay flush at boundary. Inset inner plateau i0..i3 creates chamfer slopes
+                const fc = [
+                  (g0[0] + g1[0] + g2[0] + g3[0]) * 0.25,
+                  (g0[1] + g1[1] + g2[1] + g3[1]) * 0.25,
+                  (g0[2] + g1[2] + g2[2] + g3[2]) * 0.25
+                ];
+
+                const inset = (c) => [
+                  c[0] + (fc[0] - c[0]) * 0.14 + face.norm[0] * 0.02,
+                  c[1] + (fc[1] - c[1]) * 0.14 + face.norm[1] * 0.02,
+                  c[2] + (fc[2] - c[2]) * 0.14 + face.norm[2] * 0.02
+                ];
+
+                const i0 = inset(g0);
+                const i1 = inset(g1);
+                const i2 = inset(g2);
+                const i3 = inset(g3);
+
+                // Central plateau quad (Tri 1: i0, i1, i2; Tri 2: i2, i1, i3)
+                list.positions.push(...i0, ...i1, ...i2, ...i2, ...i1, ...i3);
+                for (let k = 0; k < 6; k++) list.normals.push(...face.norm);
+                list.uvs.push(
+                  u0, v0,  u1, v0,  u0, v1,
+                  u0, v1,  u1, v0,  u1, v1
+                );
+                if (list.colors) {
+                  for (let k = 0; k < 6; k++) list.colors.push(1.0, 1.0, 1.0);
+                }
+
+                // 4 Chamfer Bevel Skirt Slopes (connecting outer flush border g0..g3 to inner i0..i3)
+                const addChamfer = (p0, p1, p2, p3, uvA, uvB, uvC, uvD) => {
+                  const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+                  const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+                  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                  const nlen = Math.hypot(nx, ny, nz) || 1;
+                  const snorm = [nx / nlen, ny / nlen, nz / nlen];
+
+                  list.positions.push(...p0, ...p1, ...p2, ...p2, ...p1, ...p3);
+                  for (let k = 0; k < 6; k++) list.normals.push(...snorm);
+                  list.uvs.push(
+                    uvA[0], uvA[1],  uvB[0], uvB[1],  uvC[0], uvC[1],
+                    uvC[0], uvC[1],  uvB[0], uvB[1],  uvD[0], uvD[1]
+                  );
+                  if (list.colors) {
+                    for (let k = 0; k < 6; k++) list.colors.push(0.88, 0.88, 0.88);
+                  }
+                };
+
+                addChamfer(g0, g1, i0, i1, [u0, v0], [u1, v0], [u0, v0], [u1, v0]);
+                addChamfer(g1, g3, i1, i3, [u1, v0], [u1, v1], [u1, v0], [u1, v1]);
+                addChamfer(g3, g2, i3, i2, [u1, v1], [u0, v1], [u1, v1], [u0, v1]);
+                addChamfer(g2, g0, i2, i0, [u0, v1], [u0, v0], [u0, v1], [u0, v0]);
+
+              } else {
+                // Continuous seamless grid displacement (Watertight, NO gaps!)
+                const c0 = this.getCornerPosition(g0[0], g0[1], g0[2], isLiquid);
+                const c1 = this.getCornerPosition(g1[0], g1[1], g1[2], isLiquid);
+                const c2 = this.getCornerPosition(g2[0], g2[1], g2[2], isLiquid);
+                const c3 = this.getCornerPosition(g3[0], g3[1], g3[2], isLiquid);
+
+                // Compute smooth Ambient Occlusion per corner on opaque solid blocks!
+                let ao0 = 1, ao1 = 1, ao2 = 1, ao3 = 1;
+                let flipDiag = false;
+                if (list.colors) {
+                  const sideTint = face.norm[1] > 0 ? 1.0 : (face.norm[1] < 0 ? 0.68 : (face.norm[0] !== 0 ? 0.92 : 0.86));
+                  ao0 = computeCornerAO(wx, y, wz, face.norm, v[0][0], v[0][1], v[0][2]) * sideTint;
+                  ao1 = computeCornerAO(wx, y, wz, face.norm, v[1][0], v[1][1], v[1][2]) * sideTint;
+                  ao2 = computeCornerAO(wx, y, wz, face.norm, v[2][0], v[2][1], v[2][2]) * sideTint;
+                  ao3 = computeCornerAO(wx, y, wz, face.norm, v[3][0], v[3][1], v[3][2]) * sideTint;
+                  // Anisotropy fix: flip quad diagonal so AO interpolation is always symmetric
+                  flipDiag = (ao0 + ao3) < (ao1 + ao2);
+                }
+
+                if (flipDiag) {
+                  list.positions.push(...c0, ...c1, ...c3, ...c0, ...c3, ...c2);
+                } else {
+                  list.positions.push(...c0, ...c1, ...c2, ...c2, ...c1, ...c3);
+                }
+
+                if (list.colors) {
+                  if (flipDiag) {
+                    list.colors.push(
+                      ao0, ao0, ao0,  ao1, ao1, ao1,  ao3, ao3, ao3,
+                      ao0, ao0, ao0,  ao3, ao3, ao3,  ao2, ao2, ao2
+                    );
+                  } else {
+                    list.colors.push(
+                      ao0, ao0, ao0,  ao1, ao1, ao1,  ao2, ao2, ao2,
+                      ao2, ao2, ao2,  ao1, ao1, ao1,  ao3, ao3, ao3
+                    );
+                  }
+                }
+
+                if (this.voxelShape === 'mesh' && !isLiquid && !def.isCustomMesh) {
+                  // Faceted polygon normals for Tri 1 and Tri 2
+                  const calcNorm = (pA, pB, pC) => {
+                    const uX = pB[0] - pA[0], uY = pB[1] - pA[1], uZ = pB[2] - pA[2];
+                    const vX = pC[0] - pA[0], vY = pC[1] - pA[1], vZ = pC[2] - pA[2];
+                    const cX = uY * vZ - uZ * vY, cY = uZ * vX - uX * vZ, cZ = uX * vY - uY * vX;
+                    const len = Math.hypot(cX, cY, cZ) || 1;
+                    return [cX / len, cY / len, cZ / len];
+                  };
+                  const norm1 = flipDiag ? calcNorm(c0, c1, c3) : calcNorm(c0, c1, c2);
+                  const norm2 = flipDiag ? calcNorm(c0, c3, c2) : calcNorm(c2, c1, c3);
+                  list.normals.push(...norm1, ...norm1, ...norm1, ...norm2, ...norm2, ...norm2);
+                } else if (this.voxelShape === 'circular' && !isLiquid && !def.isCustomMesh) {
+                  // Smooth spherical curvature normals based on displacement
+                  const getSmoothNorm = (c, origG) => {
+                    const dX = c[0] - origG[0];
+                    const dY = c[1] - origG[1];
+                    const dZ = c[2] - origG[2];
+                    if (Math.abs(dX) + Math.abs(dY) + Math.abs(dZ) > 0.01) {
+                      const len = Math.hypot(dX, dY, dZ) || 1;
+                      return [
+                        face.norm[0] * 0.5 + (dX / len) * 0.5,
+                        face.norm[1] * 0.5 + (dY / len) * 0.5,
+                        face.norm[2] * 0.5 + (dZ / len) * 0.5
+                      ];
+                    }
+                    return face.norm;
+                  };
+                  const sn0 = getSmoothNorm(c0, g0);
+                  const sn1 = getSmoothNorm(c1, g1);
+                  const sn2 = getSmoothNorm(c2, g2);
+                  const sn3 = getSmoothNorm(c3, g3);
+                  if (flipDiag) {
+                    list.normals.push(...sn0, ...sn1, ...sn3, ...sn0, ...sn3, ...sn2);
+                  } else {
+                    list.normals.push(...sn0, ...sn1, ...sn2, ...sn2, ...sn1, ...sn3);
+                  }
+                } else {
+                  for (let i = 0; i < 6; i++) {
+                    list.normals.push(...face.norm);
+                  }
+                }
+
+                if (flipDiag) {
+                  list.uvs.push(
+                    u0, v0,  u1, v0,  u1, v1,
+                    u0, v0,  u1, v1,  u0, v1
+                  );
+                } else {
+                  list.uvs.push(
+                    u0, v0,  u1, v0,  u0, v1,
+                    u0, v1,  u1, v0,  u1, v1
+                  );
+                }
+              }
             }
           }
         }
@@ -1392,6 +1352,9 @@ export class World {
       geom.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
       geom.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
       geom.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
+      if (data.colors && data.colors.length > 0) {
+        geom.setAttribute('color', new THREE.Float32BufferAttribute(data.colors, 3));
+      }
       geom.computeBoundingSphere();
       
       const mesh = new THREE.Mesh(geom, mat);
@@ -1405,6 +1368,9 @@ export class World {
 
     const transMesh = makeMesh(transData, this.transparentMaterial, true, true);
     if (transMesh) chunkGroup.add(transMesh);
+
+    const foliageMesh = makeMesh(foliageData, this.foliageMaterial, true, true);
+    if (foliageMesh) chunkGroup.add(foliageMesh);
 
     const waterMesh = makeMesh(waterData, this.waterMaterial, false, true);
     if (waterMesh) chunkGroup.add(waterMesh);
@@ -1454,18 +1420,18 @@ export class World {
     this.dirtyChunks.clear();
   }
 
-  // Dynamic chunk loading & cleanup
+  // Dynamic chunk loading & cleanup (deterministic on chunk-border crossing — zero random stutter!)
   update(delta) {
     if (!this.engine.player) return;
 
-    // Check if player crossed a chunk border
     const px = this.engine.player.position.x;
     const pz = this.engine.player.position.z;
     const pcx = Math.floor(px / this.chunkSize);
     const pcz = Math.floor(pz / this.chunkSize);
+    const currentKey = `${pcx},${pcz},${this.renderDistance}`;
 
-    // Slow ticks checking chunks to avoid frame hiccups
-    if (Math.random() < 0.05) {
+    if (this._lastPlayerChunkKey !== currentKey || this.dirtyChunks.size > 0) {
+      this._lastPlayerChunkKey = currentKey;
       this.generateAroundPlayer();
       this.unloadDistantChunks(pcx, pcz);
     }
@@ -1514,35 +1480,41 @@ export class World {
       });
     }
 
-    // 2. Liquid Flow (Water spreads to adjacent empty nodes)
-    if (this.flowingWater.length > 0 && Math.random() < 0.2) {
+    // 2. Bounded Liquid Flow (Water spreads up to 4 blocks from source — never floods infinitely!)
+    if (this.flowingWater.length > 0 && Math.random() < 0.25) {
       const active = [...this.flowingWater];
       this.flowingWater = [];
+      const MAX_WATER_SPREAD = 4;
 
       active.forEach(water => {
         const bid = this.getBlock(water.x, water.y, water.z);
-        if (bid === BLOCK.WATER) {
-          // Check downwards
-          const belowId = this.getBlock(water.x, water.y - 1, water.z);
-          if (belowId === BLOCK.AIR) {
-            this.setBlock(water.x, water.y - 1, water.z, BLOCK.WATER, true);
-            this.flowingWater.push({ x: water.x, y: water.y - 1, z: water.z });
-          } else if (belowId !== BLOCK.WATER) {
-            // Flow sideways if bottom is blocked
-            const sides = [
-              [1, 0], [-1, 0], [0, 1], [0, -1]
-            ];
-            sides.forEach(dir => {
-              const nx = water.x + dir[0];
-              const nz = water.z + dir[1];
-              // Water can flow up to 4 blocks in distance from source, but we will make it flow simple sideways if Air
-              if (this.getBlock(nx, water.y, nz) === BLOCK.AIR) {
-                // Find distance to water source or just place flow block
-                this.setBlock(nx, water.y, nz, BLOCK.WATER, true);
-                this.flowingWater.push({ x: nx, y: water.y, z: nz });
+        if (bid !== BLOCK.WATER) return;
+
+        const wKey = `${water.x},${water.y},${water.z}`;
+        const level = water.level !== undefined ? water.level : (this.waterFlowLevels.get(wKey) ?? 0);
+
+        // Check downwards first (falling water resets level slightly to form waterfalls)
+        const belowId = this.getBlock(water.x, water.y - 1, water.z);
+        if (belowId === BLOCK.AIR && water.y > 1) {
+          const bKey = `${water.x},${water.y - 1},${water.z}`;
+          this.waterFlowLevels.set(bKey, Math.min(level, 1));
+          this.setBlock(water.x, water.y - 1, water.z, BLOCK.WATER, true);
+          this.flowingWater.push({ x: water.x, y: water.y - 1, z: water.z, level: Math.min(level, 1) });
+        } else if (belowId !== BLOCK.WATER && level < MAX_WATER_SPREAD) {
+          const nextLevel = level + 1;
+          const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          sides.forEach(dir => {
+            const nx = water.x + dir[0];
+            const nz = water.z + dir[1];
+            const nKey = `${nx},${water.y},${nz}`;
+            if (this.getBlock(nx, water.y, nz) === BLOCK.AIR && !this.waterFlowLevels.has(nKey)) {
+              this.waterFlowLevels.set(nKey, nextLevel);
+              this.setBlock(nx, water.y, nz, BLOCK.WATER, true);
+              if (nextLevel < MAX_WATER_SPREAD) {
+                this.flowingWater.push({ x: nx, y: water.y, z: nz, level: nextLevel });
               }
-            });
-          }
+            }
+          });
         }
       });
     }
